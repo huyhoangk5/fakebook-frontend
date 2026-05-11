@@ -50,6 +50,12 @@ const authSlice = createSlice({
       localStorage.removeItem('refreshToken');
       localStorage.removeItem('user');
     },
+    updateUserAvatar: (state, action: PayloadAction<string>) => {
+      if (state.user) {
+        state.user.avatarUrl = action.payload;
+        localStorage.setItem('user', JSON.stringify(state.user));
+      }
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -62,7 +68,11 @@ const authSlice = createSlice({
         state.isAuthenticated = true;
         state.token = action.payload.token;
         state.refreshToken = action.payload.refreshToken;
-        state.user = { username: action.payload.username, fullName: action.payload.fullName };
+        state.user = {
+          username: action.payload.username,
+          fullName: action.payload.fullName,
+          avatarUrl: action.payload.avatarUrl || null,
+        };
         
         localStorage.setItem('token', action.payload.token);
         localStorage.setItem('refreshToken', action.payload.refreshToken);
@@ -81,7 +91,11 @@ const authSlice = createSlice({
         state.isAuthenticated = true;
         state.token = action.payload.token;
         state.refreshToken = action.payload.refreshToken;
-        state.user = { username: action.payload.username, fullName: action.payload.fullName };
+        state.user = {
+          username: action.payload.username,
+          fullName: action.payload.fullName,
+          avatarUrl: action.payload.avatarUrl || null,
+        };
         
         localStorage.setItem('token', action.payload.token);
         localStorage.setItem('refreshToken', action.payload.refreshToken);
@@ -94,5 +108,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { logout } = authSlice.actions;
+export const { logout, updateUserAvatar } = authSlice.actions;
 export default authSlice.reducer;

@@ -2,7 +2,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import { logout } from '../../features/authSlice';
 import { type AppDispatch, type RootState } from '../../features/store';
-import { LogOutIcon, UserIcon, HomeIcon } from 'lucide-react';
+import { LogOutIcon, UserIcon } from 'lucide-react';
 
 const Navbar = () => {
   const dispatch = useDispatch<AppDispatch>();

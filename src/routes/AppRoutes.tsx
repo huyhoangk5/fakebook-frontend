@@ -4,6 +4,8 @@ import { type RootState } from '../features/store';
 import LoginPage from '../pages/LoginPage';
 import RegisterPage from '../pages/RegisterPage';
 import ProfilePage from '../pages/ProfilePage';
+import HomePage from '../pages/HomePage';
+import SavedPostsPage from '../pages/SavedPostsPage';
 
 const AppRoutes = () => {
   const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
@@ -12,11 +14,15 @@ const AppRoutes = () => {
     <Routes>
       <Route 
         path="/" 
-        element={isAuthenticated ? <Navigate to={`/profile/${user?.username}`} /> : <Navigate to="/login" />} 
+        element={isAuthenticated ? <HomePage /> : <Navigate to="/login" />} 
       />
       <Route 
         path="/profile/:username" 
         element={isAuthenticated ? <ProfilePage /> : <Navigate to="/login" />} 
+      />
+      <Route 
+        path="/saved-posts" 
+        element={isAuthenticated ? <SavedPostsPage /> : <Navigate to="/login" />} 
       />
       <Route 
         path="/login" 

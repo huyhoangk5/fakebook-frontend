@@ -1,16 +1,21 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchProfile, updateAvatar, updateCover } from '../features/profileSlice';
+import { fetchUserPosts, clearPosts } from '../features/postSlice';
+import { updateUserAvatar } from '../features/authSlice';
 import { type AppDispatch, type RootState } from '../features/store';
-import { CameraIcon, PencilIcon } from 'lucide-react';
+import { CameraIcon, PencilIcon, BookmarkIcon } from 'lucide-react';
 import EditProfileModal from '../components/ui/EditProfileModal';
 import Navbar from '../components/ui/Navbar';
+import CreatePost from '../components/post/CreatePost';
+import PostCard from '../components/post/PostCard';
 
 const ProfilePage = () => {
   const { username } = useParams<{ username: string }>();
   const dispatch = useDispatch<AppDispatch>();
   const { currentProfile, loading, error } = useSelector((state: RootState) => state.profile);
+  const { userPosts: posts, loading: postsLoading } = useSelector((state: RootState) => state.post);
   const { user: currentUser } = useSelector((state: RootState) => state.auth);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   
@@ -20,7 +25,11 @@ const ProfilePage = () => {
   useEffect(() => {
     if (username) {
       dispatch(fetchProfile(username));
+      dispatch(fetchUserPosts(username));
     }
+    return () => {
+      dispatch(clearPosts());
+    };
   }, [username, dispatch]);
 
   console.log('Current Profile Data:', currentProfile);
@@ -28,7 +37,11 @@ const ProfilePage = () => {
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      await dispatch(updateAvatar(file));
+      const result = await dispatch(updateAvatar(file));
+      if (updateAvatar.fulfilled.match(result)) {
+        // Sync avatarUrl vào auth user để hiển thị đúng ở mọi nơi
+        dispatch(updateUserAvatar(result.payload as string));
+      }
       if (username) dispatch(fetchProfile(username));
     }
   };
@@ -153,6 +166,15 @@ const ProfilePage = () => {
                 <button className="py-4 text-fb-gray font-semibold hover:bg-gray-100 px-3 rounded-md">Giới thiệu</button>
                 <button className="py-4 text-fb-gray font-semibold hover:bg-gray-100 px-3 rounded-md">Bạn bè</button>
                 <button className="py-4 text-fb-gray font-semibold hover:bg-gray-100 px-3 rounded-md">Ảnh</button>
+                {currentProfile.ownAccount && (
+                  <Link
+                    to="/saved-posts"
+                    className="py-4 text-fb-gray font-semibold hover:bg-gray-100 px-3 rounded-md flex items-center gap-1.5"
+                  >
+                    <BookmarkIcon size={16} />
+                    Đã lưu
+                  </Link>
+                )}
              </div>
           </div>
         </div>
@@ -202,10 +224,20 @@ const ProfilePage = () => {
           </div>
         </div>
 
-        {/* Right Column: Posts (Placeholder) */}
+        {/* Right Column: Posts */}
         <div className="md:col-span-3">
-          <div className="bg-fb-white p-4 rounded-lg shadow-sm">
-            <p className="text-fb-gray text-center py-10">Chưa có bài viết nào để hiển thị.</p>
+          {currentProfile.ownAccount && <CreatePost />}
+          
+          <div className="flex flex-col">
+            {posts.length > 0 ? (
+              posts.map((post) => (
+                <PostCard key={post.id} post={post} />
+              ))
+            ) : (
+              <div className="bg-fb-white p-8 rounded-lg shadow-sm text-center text-fb-gray">
+                <p className="font-semibold">Chưa có bài viết nào.</p>
+              </div>
+            )}
           </div>
         </div>
       </div>
