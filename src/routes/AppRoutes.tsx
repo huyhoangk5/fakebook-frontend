@@ -3,15 +3,20 @@ import { useSelector } from 'react-redux';
 import { type RootState } from '../features/store';
 import LoginPage from '../pages/LoginPage';
 import RegisterPage from '../pages/RegisterPage';
+import ProfilePage from '../pages/ProfilePage';
 
 const AppRoutes = () => {
-  const { isAuthenticated } = useSelector((state: RootState) => state.auth);
+  const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
 
   return (
     <Routes>
       <Route 
         path="/" 
-        element={isAuthenticated ? <div>Trang chủ FakeBook (Đã đăng nhập)</div> : <Navigate to="/login" />} 
+        element={isAuthenticated ? <Navigate to={`/profile/${user?.username}`} /> : <Navigate to="/login" />} 
+      />
+      <Route 
+        path="/profile/:username" 
+        element={isAuthenticated ? <ProfilePage /> : <Navigate to="/login" />} 
       />
       <Route 
         path="/login" 
