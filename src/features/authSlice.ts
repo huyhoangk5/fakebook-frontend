@@ -24,7 +24,12 @@ export const login = createAsyncThunk('auth/login', async (credentials: any, { r
     const response = await authApi.login(credentials);
     return response.data.data;
   } catch (err: any) {
-    return rejectWithValue(err.response?.data?.message || 'Đăng nhập thất bại');
+    const errorData = err.response?.data;
+    if (errorData?.data && typeof errorData.data === 'object') {
+      const fieldErrors = Object.values(errorData.data).join('. ');
+      return rejectWithValue(fieldErrors || errorData.message || 'Đăng nhập thất bại');
+    }
+    return rejectWithValue(errorData?.message || 'Đăng nhập thất bại');
   }
 });
 
@@ -33,7 +38,21 @@ export const register = createAsyncThunk('auth/register', async (userData: any, 
     const response = await authApi.register(userData);
     return response.data.data;
   } catch (err: any) {
-    return rejectWithValue(err.response?.data?.message || 'Đăng ký thất bại');
+    const errorData = err.response?.data;
+    if (errorData?.data && typeof errorData.data === 'object') {
+      const fieldErrors = Object.values(errorData.data).join('. ');
+      return rejectWithValue(fieldErrors || errorData.message || 'Đăng ký thất bại');
+    }
+    return rejectWithValue(errorData?.message || 'Đăng ký thất bại');
+  }
+});
+
+export const fetchMe = createAsyncThunk('auth/fetchMe', async (_, { rejectWithValue }) => {
+  try {
+    const response = await authApi.getMe();
+    return response.data.data;
+  } catch (err: any) {
+    return rejectWithValue(err.response?.data?.message || 'Không thể lấy thông tin người dùng');
   }
 });
 
@@ -69,6 +88,7 @@ const authSlice = createSlice({
         state.token = action.payload.token;
         state.refreshToken = action.payload.refreshToken;
         state.user = {
+          id: action.payload.id,
           username: action.payload.username,
           fullName: action.payload.fullName,
           avatarUrl: action.payload.avatarUrl || null,
@@ -92,6 +112,7 @@ const authSlice = createSlice({
         state.token = action.payload.token;
         state.refreshToken = action.payload.refreshToken;
         state.user = {
+          id: action.payload.id,
           username: action.payload.username,
           fullName: action.payload.fullName,
           avatarUrl: action.payload.avatarUrl || null,
@@ -104,6 +125,15 @@ const authSlice = createSlice({
       .addCase(register.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string;
+      })
+      .addCase(fetchMe.fulfilled, (state, action: PayloadAction<any>) => {
+        state.user = {
+          id: action.payload.id,
+          username: action.payload.username,
+          fullName: action.payload.fullName,
+          avatarUrl: action.payload.avatarUrl || null,
+        };
+        localStorage.setItem('user', JSON.stringify(state.user));
       });
   },
 });

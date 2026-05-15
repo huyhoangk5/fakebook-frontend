@@ -18,4 +18,6 @@ export const userApi = {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
   },
+  getSuggestions: () => axiosInstance.get('/users/suggestions'),
+  searchUsers: (query: string) => axiosInstance.get(`/users/search?q=${query}`),
 };

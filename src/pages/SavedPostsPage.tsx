@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchSavedPosts } from '../features/postSlice';
 import { type AppDispatch, type RootState } from '../features/store';
-import Navbar from '../components/ui/Navbar';
 import PostCard from '../components/post/PostCard';
 import { BookmarkIcon } from 'lucide-react';
 
@@ -15,9 +14,7 @@ const SavedPostsPage = () => {
   }, [dispatch]);
 
   return (
-    <div className="bg-fb-bg min-h-screen">
-      <Navbar />
-      <div className="max-w-xl mx-auto py-4 px-2">
+    <div className="max-w-2xl mx-auto py-4 px-2">
         <div className="bg-white p-4 rounded-lg shadow-sm mb-4 flex items-center gap-3">
           <div className="bg-yellow-100 p-2 rounded-full text-yellow-600">
             <BookmarkIcon size={24} fill="currentColor" />
@@ -47,7 +44,6 @@ const SavedPostsPage = () => {
           </div>
         )}
       </div>
-    </div>
   );
 };
 

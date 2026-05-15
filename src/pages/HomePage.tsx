@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchAllPosts } from '../features/postSlice';
 import { type AppDispatch, type RootState } from '../features/store';
-import Navbar from '../components/ui/Navbar';
 import CreatePost from '../components/post/CreatePost';
 import PostCard from '../components/post/PostCard';
 
@@ -15,9 +14,7 @@ const HomePage = () => {
   }, [dispatch]);
 
   return (
-    <div className="bg-fb-bg min-h-screen">
-      <Navbar />
-      <div className="max-w-xl mx-auto py-4 px-2">
+    <div className="max-w-2xl mx-auto py-4 px-2">
         <CreatePost />
         
         {loading && posts.length === 0 ? (
@@ -39,7 +36,6 @@ const HomePage = () => {
           </div>
         )}
       </div>
-    </div>
   );
 };
 

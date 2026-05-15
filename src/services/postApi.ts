@@ -32,4 +32,12 @@ export const postApi = {
     
   deletePost: (postId: number) => 
     axiosInstance.delete(`/posts/${postId}`),
+  sharePost: (postId: number, data: { content: string; privacyStatus: string }) =>
+    axiosInstance.post(`/posts/${postId}/share`, data),
+  searchPosts: (query: string) =>
+    axiosInstance.get(`/posts/search?q=${query}`),
+  getReactions: (postId: number) =>
+    axiosInstance.get(`/posts/${postId}/reactions`),
+  getShares: (postId: number) =>
+    axiosInstance.get(`/posts/${postId}/shares`),
 };

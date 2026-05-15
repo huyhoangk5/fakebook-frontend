@@ -3,7 +3,9 @@ import { useDispatch, useSelector } from 'react-redux';
 import { createNewPost, updateExistingPost } from '../../features/postSlice';
 import { postApi } from '../../services/postApi';
 import { type AppDispatch, type RootState } from '../../features/store';
-import { XIcon, ImageIcon, SmileIcon, UserIcon, GlobeIcon, LockIcon, UsersIcon, VideoIcon } from 'lucide-react';
+import { XIcon, ImageIcon, SmileIcon, UserIcon, VideoIcon, AtSignIcon } from 'lucide-react';
+import MentionSelector from './MentionSelector';
+import type { UserResponse } from '../../types/UserResponse';
 
 interface CreatePostModalProps {
   post?: any;
@@ -17,9 +19,15 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ post, onClose }) => {
   const [selectedMedia, setSelectedMedia] = useState<File[]>([]);
   const [mediaPreviews, setMediaPreviews] = useState<string[]>(post?.mediaUrls || []);
   const [loading, setLoading] = useState(false);
+  const [feeling, setFeeling] = useState<{ emoji: string; text: string } | null>(post?.feeling ? JSON.parse(post.feeling) : null);
+  const [showFeelings, setShowFeelings] = useState(false);
   const { user } = useSelector((state: RootState) => state.auth);
   const dispatch = useDispatch<AppDispatch>();
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const textareaRef = React.useRef<HTMLTextAreaElement>(null);
+  
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const [mentionedUsers, setMentionedUsers] = useState<UserResponse[]>(post?.mentionedUsers || []);
 
   const handleMediaChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
@@ -50,7 +58,64 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ post, onClose }) => {
   const isVideo = (url: string) => {
     const videoExtensions = ['.mp4', '.webm', '.ogg', '.mov'];
     return videoExtensions.some(ext => url.toLowerCase().endsWith(ext) || url.startsWith('blob:')); 
-    // Simplified: in real app, check file type from File object
+  };
+
+  const feelings = [
+    { emoji: '😊', text: 'hạnh phúc' },
+    { emoji: '😢', text: 'buồn' },
+    { emoji: '🥰', text: 'được yêu' },
+    { emoji: '🤩', text: 'hào hứng' },
+    { emoji: '😡', text: 'giận dữ' },
+    { emoji: '😴', text: 'mệt mỏi' },
+    { emoji: '😌', text: 'thư giãn' },
+    { emoji: '🤔', text: 'đang suy nghĩ' },
+    { emoji: '💪', text: 'mạnh mẽ' },
+    { emoji: '🥳', text: 'đang ăn mừng' },
+  ];
+
+  const handleContentChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const value = e.target.value;
+    setContent(value);
+
+    const selectionStart = e.target.selectionStart;
+    const lastAtPos = value.lastIndexOf('@', selectionStart - 1);
+
+    if (lastAtPos !== -1) {
+      const textAfterAt = value.substring(lastAtPos + 1, selectionStart);
+      if (!textAfterAt.includes(' ')) {
+        setMentionQuery(textAfterAt);
+        return;
+      }
+    }
+    setMentionQuery(null);
+  };
+
+  const handleSelectMention = (user: UserResponse) => {
+    if (!textareaRef.current) return;
+    
+    const value = content;
+    const selectionStart = textareaRef.current.selectionStart;
+    const lastAtPos = value.lastIndexOf('@', selectionStart - 1);
+    
+    const beforeAt = value.substring(0, lastAtPos);
+    const afterMention = value.substring(selectionStart);
+    
+    const newContent = `${beforeAt}@${user.fullName} ${afterMention}`;
+    setContent(newContent);
+    setMentionQuery(null);
+    
+    if (!mentionedUsers.some(u => u.id === user.id)) {
+      setMentionedUsers([...mentionedUsers, user]);
+    }
+
+    // Focus back and set cursor position
+    setTimeout(() => {
+      if (textareaRef.current) {
+        const newPos = beforeAt.length + user.fullName.length + 2; // +1 for @, +1 for space
+        textareaRef.current.focus();
+        textareaRef.current.setSelectionRange(newPos, newPos);
+      }
+    }, 0);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -73,7 +138,9 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ post, onClose }) => {
       const postData = { 
         content, 
         privacyStatus: privacy,
-        mediaUrls: finalMediaUrls
+        mediaUrls: finalMediaUrls,
+        feeling: feeling ? JSON.stringify(feeling) : null,
+        mentionedUserIds: mentionedUsers.map(u => u.id)
       };
 
       if (isEditMode) {
@@ -87,24 +154,6 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ post, onClose }) => {
       alert('Có lỗi xảy ra');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const getPrivacyIcon = () => {
-    switch (privacy) {
-      case 'PUBLIC': return <GlobeIcon size={12} />;
-      case 'FRIENDS': return <UsersIcon size={12} />;
-      case 'PRIVATE': return <LockIcon size={12} />;
-      default: return <GlobeIcon size={12} />;
-    }
-  };
-
-  const getPrivacyText = () => {
-    switch (privacy) {
-      case 'PUBLIC': return 'Công khai';
-      case 'FRIENDS': return 'Bạn bè';
-      case 'PRIVATE': return 'Chỉ mình tôi';
-      default: return 'Công khai';
     }
   };
 
@@ -132,7 +181,14 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ post, onClose }) => {
             />
           </div>
           <div>
-            <p className="font-semibold text-sm">{user?.fullName}</p>
+            <div className="flex items-center gap-1">
+              <p className="font-semibold text-sm">{user?.fullName}</p>
+              {feeling && (
+                <span className="text-sm text-gray-600">
+                  đang cảm thấy {feeling.emoji} <span className="font-bold">{feeling.text}</span>
+                </span>
+              )}
+            </div>
             <select 
               className="flex items-center gap-1 bg-gray-200 px-2 py-0.5 rounded-md mt-0.5 cursor-pointer hover:bg-gray-300 text-xs font-semibold focus:outline-none appearance-none"
               value={privacy}
@@ -146,14 +202,24 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ post, onClose }) => {
         </div>
 
         {/* Editor */}
-        <form onSubmit={handleSubmit} className="p-4">
-          <textarea
-            autoFocus
-            className="w-full text-lg resize-none focus:outline-none min-h-[100px] placeholder:text-gray-400"
-            placeholder={`${user?.fullName} ơi, bạn đang nghĩ gì thế?`}
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-          />
+        <form onSubmit={handleSubmit} className="p-4 relative">
+          <div className="relative">
+            <textarea
+              ref={textareaRef}
+              autoFocus
+              className="w-full text-lg resize-none focus:outline-none min-h-[100px] placeholder:text-gray-400"
+              placeholder={`${user?.fullName} ơi, bạn đang nghĩ gì thế?`}
+              value={content}
+              onChange={handleContentChange}
+            />
+            {mentionQuery !== null && (
+              <MentionSelector 
+                query={mentionQuery} 
+                onSelect={handleSelectMention} 
+                onClose={() => setMentionQuery(null)} 
+              />
+            )}
+          </div>
 
           {/* Media Previews */}
           {mediaPreviews.length > 0 && (
@@ -210,14 +276,45 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ post, onClose }) => {
                 ref={fileInputRef}
                 onChange={handleMediaChange}
               />
-              <button type="button" className="text-blue-500 hover:bg-gray-100 p-2 rounded-full transition-colors">
-                <UserIcon size={24} />
+              <button 
+                type="button" 
+                onClick={() => setMentionQuery('')}
+                className="text-blue-500 hover:bg-gray-100 p-2 rounded-full transition-colors"
+              >
+                <AtSignIcon size={24} />
               </button>
-              <button type="button" className="text-yellow-500 hover:bg-gray-100 p-2 rounded-full transition-colors">
+              <button 
+                type="button" 
+                onClick={() => setShowFeelings(!showFeelings)}
+                className="text-yellow-500 hover:bg-gray-100 p-2 rounded-full transition-colors"
+              >
                 <SmileIcon size={24} />
               </button>
             </div>
           </div>
+
+          {/* Feelings Selector */}
+          {showFeelings && (
+            <div className="border rounded-lg p-3 mb-4 bg-gray-50 animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="flex justify-between items-center mb-2">
+                <span className="text-sm font-bold">Bạn đang cảm thấy thế nào?</span>
+                <button type="button" onClick={() => { setFeeling(null); setShowFeelings(false); }} className="text-xs text-blue-500 hover:underline">Gỡ bỏ</button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {feelings.map((f, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => { setFeeling(f); setShowFeelings(false); }}
+                    className={`flex items-center gap-2 p-2 rounded-lg hover:bg-gray-200 transition-colors text-sm ${feeling?.text === f.text ? 'bg-blue-100 ring-1 ring-blue-300' : 'bg-white border'}`}
+                  >
+                    <span>{f.emoji}</span>
+                    <span>{f.text}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <button
             type="submit"

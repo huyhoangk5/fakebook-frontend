@@ -26,9 +26,9 @@ export const fetchComments = createAsyncThunk(
 
 export const createComment = createAsyncThunk(
   'comment/create',
-  async ({ postId, content, parentId }: { postId: number; content: string; parentId?: number | null }, { rejectWithValue }) => {
+  async ({ postId, content, parentId, mentionedUserIds }: { postId: number; content: string; parentId?: number | null; mentionedUserIds?: number[] }, { rejectWithValue }) => {
     try {
-      const response = await commentApi.createComment(postId, { content, parentId });
+      const response = await commentApi.createComment(postId, { content, parentId, mentionedUserIds });
       return { postId, comment: response.data.data };
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.message || 'Bình luận thất bại');
@@ -113,17 +113,22 @@ const commentSlice = createSlice({
       .addCase(createComment.fulfilled, (state, action) => {
         const { postId, comment } = action.payload;
         if (!state.commentsByPost[postId]) state.commentsByPost[postId] = [];
-
+        
         if (comment.parentId) {
-          // Thêm reply vào đúng parent
-          state.commentsByPost[postId] = state.commentsByPost[postId].map(c => {
-            if (c.id === comment.parentId) {
-              return { ...c, replies: [...(c.replies || []), comment] };
-            }
-            return c;
-          });
+          // Hàm đệ quy tìm parent và thêm vào replies
+          const addReplyRecursively = (list: any[]): any[] => {
+            return list.map(c => {
+              if (c.id === comment.parentId) {
+                return { ...c, replies: [...(c.replies || []), comment] };
+              }
+              if (c.replies && c.replies.length > 0) {
+                return { ...c, replies: addReplyRecursively(c.replies) };
+              }
+              return c;
+            });
+          };
+          state.commentsByPost[postId] = addReplyRecursively(state.commentsByPost[postId]);
         } else {
-          // Thêm top-level comment
           state.commentsByPost[postId] = [...state.commentsByPost[postId], comment];
         }
       })

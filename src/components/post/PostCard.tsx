@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import toast from 'react-hot-toast';
 import { formatDistanceToNow } from 'date-fns';
 import { vi } from 'date-fns/locale';
 import { MoreHorizontalIcon, ThumbsUpIcon, MessageCircleIcon, Share2Icon, BookmarkIcon } from 'lucide-react';
@@ -8,7 +9,8 @@ import { type AppDispatch, type RootState } from '../../features/store';
 import { toggleReactionPost, deleteExistingPost, toggleSavePost } from '../../features/postSlice';
 import CreatePostModal from './CreatePostModal';
 import CommentSection from './CommentSection';
-import Toast from '../ui/Toast';
+import SharePostModal from './SharePostModal';
+import PostStatsModal from './PostStatsModal';
 
 interface PostCardProps {
   post: any;
@@ -32,19 +34,17 @@ const PostCard: React.FC<PostCardProps> = ({ post }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [showReactions, setShowReactions] = useState(false);
   const [showComments, setShowComments] = useState(false);
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [isSharing, setIsSharing] = useState(false);
+  const [statsModal, setStatsModal] = useState<{ type: 'reactions' | 'shares' } | null>(null);
 
-  // Đếm comment từ store (luôn cập nhật sau khi thêm/xóa)
+  // Đếm comment từ store (luôn cập nhật sau khi thêm/xóa) — đệ quy mọi cấp
   const commentCount = useSelector((state: RootState) => {
     const comments = state.comment.commentsByPost[post.id];
     if (!comments) return livePost.commentCount ?? 0;
-    // Tổng = top-level + tất cả replies
-    return comments.reduce((sum: number, c: any) => sum + 1 + (c.replies?.length || 0), 0);
+    const countAll = (list: any[]): number =>
+      list.reduce((sum, c) => sum + 1 + countAll(c.replies || []), 0);
+    return countAll(comments);
   });
-
-  const showToast = (message: string, type: 'success' | 'error' = 'success') => {
-    setToast({ message, type });
-  };
 
   const handleLike = () => {
     dispatch(toggleReactionPost({ postId: post.id, type: 'LIKE' }));
@@ -59,17 +59,37 @@ const PostCard: React.FC<PostCardProps> = ({ post }) => {
     const wasSaved = livePost.isSaved;
     try {
       await dispatch(toggleSavePost(post.id)).unwrap();
-      showToast(wasSaved ? 'Đã bỏ lưu bài viết' : 'Đã lưu bài viết thành công!');
+      toast.success(wasSaved ? 'Đã bỏ lưu bài viết' : 'Đã lưu bài viết thành công!');
       setShowMenu(false);
     } catch (error: any) {
-      showToast(error || 'Có lỗi xảy ra', 'error');
+      toast.error(error || 'Có lỗi xảy ra');
     }
   };
 
   const handleDelete = async () => {
-    if (window.confirm('Bạn có chắc chắn muốn xóa bài viết này?')) {
-      await dispatch(deleteExistingPost(post.id));
-    }
+    toast((t) => (
+      <div className="flex flex-col gap-3">
+        <span className="font-semibold text-gray-800">Bạn có chắc chắn muốn xóa bài viết này?</span>
+        <div className="flex gap-2 justify-end">
+          <button 
+            onClick={() => toast.dismiss(t.id)}
+            className="px-3 py-1 text-sm bg-gray-100 hover:bg-gray-200 rounded-md"
+          >
+            Hủy
+          </button>
+          <button 
+            onClick={async () => {
+              await dispatch(deleteExistingPost(post.id));
+              toast.dismiss(t.id);
+              toast.success('Đã xóa bài viết');
+            }}
+            className="px-3 py-1 text-sm bg-red-500 text-white hover:bg-red-600 rounded-md"
+          >
+            Xóa
+          </button>
+        </div>
+      </div>
+    ), { duration: 5000, position: 'top-center' });
     setShowMenu(false);
   };
 
@@ -92,8 +112,24 @@ const PostCard: React.FC<PostCardProps> = ({ post }) => {
               className="w-full h-full object-cover" 
             />
           </Link>
-          <div>
-            <Link to={`/profile/${post.username}`} className="font-bold hover:underline">{post.userFullName}</Link>
+          <div className="flex flex-col">
+            <div className="flex items-center gap-1 flex-wrap">
+              <Link to={`/profile/${post.username}`} className="font-bold text-gray-900 hover:underline">
+                {post.userFullName}
+              </Link>
+              {livePost.feeling && (
+                (() => {
+                  try {
+                    const f = JSON.parse(livePost.feeling);
+                    return (
+                      <span className="text-sm text-gray-600">
+                        đang cảm thấy {f.emoji} <span className="font-bold">{f.text}</span>
+                      </span>
+                    );
+                  } catch (e) { return null; }
+                })()
+              )}
+            </div>
             <p className="text-fb-gray text-xs flex items-center gap-1">
               {formatDistanceToNow(new Date(post.createdAt), { addSuffix: true, locale: vi })}
               <span>•</span>
@@ -158,7 +194,30 @@ const PostCard: React.FC<PostCardProps> = ({ post }) => {
 
       {/* Content */}
       <div className="px-4 py-2">
-        <p className="text-sm whitespace-pre-wrap">{post.content}</p>
+        <p className="text-sm whitespace-pre-wrap break-words">
+          {(() => {
+            if (!livePost.mentionedUsers || livePost.mentionedUsers.length === 0) return livePost.content;
+            
+            const sortedUsers = [...livePost.mentionedUsers].sort((a: any, b: any) => b.fullName.length - a.fullName.length);
+            const names = sortedUsers.map((u: any) => u.fullName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+            const regex = new RegExp(`(@(?:${names}))`, 'g');
+            
+            return livePost.content.split(regex).map((part, i) => {
+              if (part.startsWith('@')) {
+                const name = part.substring(1);
+                const user = livePost.mentionedUsers.find((u: any) => u.fullName === name);
+                if (user) {
+                  return (
+                    <Link key={i} to={`/profile/${user.username}`} className="font-bold text-fb-blue hover:underline">
+                      {part}
+                    </Link>
+                  );
+                }
+              }
+              return part;
+            });
+          })()}
+        </p>
       </div>
 
       {/* Media */}
@@ -191,9 +250,51 @@ const PostCard: React.FC<PostCardProps> = ({ post }) => {
         </div>
       )}
 
+      {/* Shared Post content */}
+      {post.sharedPost && (
+        <div className="px-4 pb-4">
+          <div className="border border-gray-200 rounded-xl overflow-hidden hover:bg-gray-50 transition-colors cursor-pointer">
+            <div className="flex items-center gap-2 p-3 pb-2 group/author">
+                <Link to={`/profile/${post.sharedPost.username}`} className="shrink-0">
+                    <img 
+                        src={post.sharedPost.userAvatarUrl ? `http://localhost:8080${post.sharedPost.userAvatarUrl}` : `https://ui-avatars.com/api/?name=${post.sharedPost.userFullName}&background=random`} 
+                        alt="Shared Avatar" 
+                        className="w-6 h-6 rounded-full object-cover border border-gray-100"
+                    />
+                </Link>
+                <div>
+                    <Link to={`/profile/${post.sharedPost.username}`} className="font-bold text-sm hover:underline block leading-tight">
+                        {post.sharedPost.userFullName}
+                    </Link>
+                    <span className="text-fb-gray text-[10px] block">
+                        {formatDistanceToNow(new Date(post.sharedPost.createdAt), { addSuffix: true, locale: vi })}
+                    </span>
+                </div>
+            </div>
+            <Link to={`/post/${post.sharedPost.id}`}>
+              <div className="px-3 pb-3">
+                <p className="text-sm line-clamp-3">{post.sharedPost.content}</p>
+              </div>
+              {post.sharedPost.mediaUrls && post.sharedPost.mediaUrls.length > 0 && (
+                <div className="border-t bg-black flex items-center justify-center max-h-[400px]">
+                  <img 
+                    src={`http://localhost:8080${post.sharedPost.mediaUrls[0]}`} 
+                    alt="Shared content" 
+                    className="w-full h-full object-contain max-h-[400px]" 
+                  />
+                </div>
+              )}
+            </Link>
+          </div>
+        </div>
+      )}
+
       {/* Stats */}
       <div className="px-4 py-2 flex justify-between text-fb-gray text-sm">
-        <div className="flex items-center gap-1">
+        <div 
+          className="flex items-center gap-1 cursor-pointer hover:underline"
+          onClick={() => setStatsModal({ type: 'reactions' })}
+        >
           <div className="flex -space-x-1 items-center">
             {livePost.topReactionTypes && livePost.topReactionTypes.length > 0 ? (
               livePost.topReactionTypes.slice(0, 3).map((type: string) => (
@@ -225,7 +326,14 @@ const PostCard: React.FC<PostCardProps> = ({ post }) => {
               {commentCount} bình luận
             </button>
           )}
-          {post.shareCount > 0 && <span>{post.shareCount} lượt chia sẻ</span>}
+          {post.shareCount > 0 && (
+            <button 
+              onClick={() => setStatsModal({ type: 'shares' })}
+              className="hover:underline"
+            >
+              {post.shareCount} lượt chia sẻ
+            </button>
+          )}
         </div>
       </div>
 
@@ -302,7 +410,10 @@ const PostCard: React.FC<PostCardProps> = ({ post }) => {
           <MessageCircleIcon size={20} />
           <span>Bình luận</span>
         </button>
-        <button className="flex-1 flex items-center justify-center gap-2 py-2 hover:bg-gray-100 rounded-md text-fb-gray font-semibold transition-colors">
+        <button 
+          onClick={() => setIsSharing(true)}
+          className="flex-1 flex items-center justify-center gap-2 py-2 hover:bg-gray-100 rounded-md text-fb-gray font-semibold transition-colors"
+        >
           <Share2Icon size={20} />
           <span>Chia sẻ</span>
         </button>
@@ -319,12 +430,18 @@ const PostCard: React.FC<PostCardProps> = ({ post }) => {
         />
       )}
 
-      {/* Toast notification */}
-      {toast && (
-        <Toast
-          message={toast.message}
-          type={toast.type}
-          onClose={() => setToast(null)}
+      {isSharing && (
+        <SharePostModal 
+          post={post.sharedPost || post} 
+          onClose={() => setIsSharing(false)} 
+        />
+      )}
+
+      {statsModal && (
+        <PostStatsModal 
+          postId={post.id} 
+          type={statsModal.type} 
+          onClose={() => setStatsModal(null)} 
         />
       )}
     </div>

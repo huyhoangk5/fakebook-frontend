@@ -1,6 +1,5 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
 import { userApi } from '../services/userApi';
-import { updateUserAvatar } from './authSlice';
 
 interface ProfileState {
   currentProfile: any | null;

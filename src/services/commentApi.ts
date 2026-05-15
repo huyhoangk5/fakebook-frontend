@@ -4,7 +4,7 @@ export const commentApi = {
   getComments: (postId: number) =>
     axiosInstance.get(`/posts/${postId}/comments`),
 
-  createComment: (postId: number, data: { content: string; parentId?: number | null }) =>
+  createComment: (postId: number, data: { content: string; parentId?: number | null; mentionedUserIds?: number[] }) =>
     axiosInstance.post(`/posts/${postId}/comments`, data),
 
   updateComment: (commentId: number, data: { content: string }) =>

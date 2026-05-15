@@ -3,6 +3,7 @@ import authReducer from './authSlice';
 import profileReducer from './profileSlice';
 import postReducer from './postSlice';
 import commentReducer from './commentSlice';
+import friendReducer from './friendSlice';
 
 export const store = configureStore({
   reducer: {
@@ -10,6 +11,7 @@ export const store = configureStore({
     profile: profileReducer,
     post: postReducer,
     comment: commentReducer,
+    friend: friendReducer,
   },
 });
 

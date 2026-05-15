@@ -84,11 +84,19 @@ const RegisterPage = () => {
           <input
             type="email"
             name="email"
-            placeholder="Số di động hoặc email"
+            placeholder="Email"
             className="p-2 bg-gray-100 border border-gray-300 rounded-md focus:outline-none"
             value={formData.email}
             onChange={handleChange}
-            required
+          />
+
+          <input
+            type="text"
+            name="phone"
+            placeholder="Số điện thoại"
+            className="p-2 bg-gray-100 border border-gray-300 rounded-md focus:outline-none"
+            value={formData.phone}
+            onChange={handleChange}
           />
 
           <div className="mt-2">

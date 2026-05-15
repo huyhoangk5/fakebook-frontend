@@ -1,10 +1,30 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
 import { postApi } from '../services/postApi';
 
+export interface PostResponse {
+  id: number;
+  content: string;
+  mediaUrls: string[];
+  userId: number;
+  username: string;
+  userFullName: string;
+  userAvatarUrl?: string;
+  privacyStatus: string;
+  createdAt: string;
+  likeCount: number;
+  commentCount: number;
+  shareCount: number;
+  isLiked: boolean;
+  isSaved: boolean;
+  reactionType?: string;
+  topReactionTypes: string[];
+  sharedPost?: PostResponse;
+}
+
 interface PostState {
-  feedPosts: any[];
-  userPosts: any[];
-  savedPosts: any[];
+  feedPosts: PostResponse[];
+  userPosts: PostResponse[];
+  savedPosts: PostResponse[];
   loading: boolean;
   error: string | null;
 }
@@ -91,6 +111,15 @@ export const deleteExistingPost = createAsyncThunk('post/delete', async (postId:
   }
 });
 
+export const shareExistingPost = createAsyncThunk('post/share', async ({ postId, data }: { postId: number; data: any }, { rejectWithValue }) => {
+  try {
+    const response = await postApi.sharePost(postId, data);
+    return response.data.data;
+  } catch (err: any) {
+    return rejectWithValue(err.response?.data?.message || 'Chia sẻ thất bại');
+  }
+});
+
 const postSlice = createSlice({
   name: 'post',
   initialState,
@@ -140,50 +169,48 @@ const postSlice = createSlice({
         state.error = action.payload as string;
       })
 
-      // Create post: add to both feed and userPosts
+      // Create post
       .addCase(createNewPost.fulfilled, (state, action: PayloadAction<any>) => {
         state.feedPosts.unshift(action.payload);
         state.userPosts.unshift(action.payload);
       })
 
-      // Toggle reaction: update the post in ALL lists to keep them in sync
+      .addCase(shareExistingPost.fulfilled, (state, action: PayloadAction<any>) => {
+        state.feedPosts.unshift(action.payload);
+        state.userPosts.unshift(action.payload);
+      })
+
+      // Toggle reaction
       .addCase(toggleReactionPost.fulfilled, (state, action) => {
         const { postId, updatedPost } = action.payload;
-        // Dùng data thực từ server để đảm bảo count luôn chính xác
         for (const list of [state.feedPosts, state.userPosts, state.savedPosts]) {
           const index = list.findIndex(p => p.id === postId);
           if (index !== -1) {
-            // Giữ lại các field UI-only không có trong response nếu cần
             list[index] = { ...list[index], ...updatedPost };
           }
         }
       })
 
-      // Toggle save: update in ALL lists using server response
-      // Nếu isSaved = false sau toggle → xóa khỏi savedPosts list
+      // Toggle save
       .addCase(toggleSavePost.fulfilled, (state, action) => {
         const { postId, updatedPost } = action.payload;
-        // Cập nhật feedPosts và userPosts
         for (const list of [state.feedPosts, state.userPosts]) {
           const index = list.findIndex(p => p.id === postId);
           if (index !== -1) {
             list[index] = { ...list[index], ...updatedPost };
           }
         }
-        // savedPosts: nếu vừa bỏ lưu thì xóa khỏi list, nếu vừa lưu thì thêm vào
         if (updatedPost.isSaved) {
-          // Thêm vào savedPosts nếu chưa có
           const existsInSaved = state.savedPosts.some(p => p.id === postId);
           if (!existsInSaved) {
             state.savedPosts.unshift(updatedPost);
           }
         } else {
-          // Xóa khỏi savedPosts
           state.savedPosts = state.savedPosts.filter(p => p.id !== postId);
         }
       })
 
-      // Update post: update in ALL lists
+      // Update post
       .addCase(updateExistingPost.fulfilled, (state, action: PayloadAction<any>) => {
         for (const list of [state.feedPosts, state.userPosts, state.savedPosts]) {
           const index = list.findIndex(p => p.id === action.payload.id);
@@ -191,12 +218,38 @@ const postSlice = createSlice({
         }
       })
 
-      // Delete post: remove from ALL lists
+      // Delete post
       .addCase(deleteExistingPost.fulfilled, (state, action: PayloadAction<number>) => {
         state.feedPosts = state.feedPosts.filter(p => p.id !== action.payload);
         state.userPosts = state.userPosts.filter(p => p.id !== action.payload);
         state.savedPosts = state.savedPosts.filter(p => p.id !== action.payload);
-      });
+      })
+
+      // addMatcher MUST come after all addCase calls (RTK rule)
+      .addMatcher(
+        (action) => action.type === 'comment/create/fulfilled',
+        (state, action: any) => {
+          const { postId } = action.payload;
+          for (const list of [state.feedPosts, state.userPosts, state.savedPosts]) {
+            const index = list.findIndex(p => p.id === postId);
+            if (index !== -1) {
+              list[index].commentCount += 1;
+            }
+          }
+        }
+      )
+      .addMatcher(
+        (action) => action.type === 'comment/delete/fulfilled',
+        (state, action: any) => {
+          const { postId } = action.payload;
+          for (const list of [state.feedPosts, state.userPosts, state.savedPosts]) {
+            const index = list.findIndex(p => p.id === postId);
+            if (index !== -1 && list[index].commentCount > 0) {
+              list[index].commentCount -= 1;
+            }
+          }
+        }
+      );
   },
 });
 

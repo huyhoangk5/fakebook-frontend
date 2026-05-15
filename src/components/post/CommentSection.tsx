@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
@@ -12,6 +13,8 @@ import {
   deleteComment,
   toggleCommentReaction,
 } from '../../features/commentSlice';
+import MentionSelector from './MentionSelector';
+import type { UserResponse } from '../../types/UserResponse';
 
 interface CommentSectionProps {
   postId: number;
@@ -43,6 +46,20 @@ function getAvatarSrc(avatarUrl: string | null | undefined, fullName: string, si
   return `https://ui-avatars.com/api/?name=${encodeURIComponent(fullName || 'U')}&background=random&size=${size}`;
 }
 
+// ─── Flatten deeply nested replies (Facebook-style threading) ────────────────
+// All replies are rendered at visual depth 1 regardless of tree depth.
+// Each reply shows "replying to @parentUsername" for context.
+function flattenReplies(replies: any[]): any[] {
+  const result: any[] = [];
+  for (const reply of replies) {
+    result.push(reply);
+    if (reply.replies?.length > 0) {
+      result.push(...flattenReplies(reply.replies));
+    }
+  }
+  return result;
+}
+
 // ─── Single Comment Item ────────────────────────────────────────────────────
 interface CommentItemProps {
   comment: any;
@@ -64,13 +81,24 @@ const CommentItem: React.FC<CommentItemProps> = ({ comment, postId, postUsername
   const [showReactions, setShowReactions] = useState(false);
   const reactionTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
-  // Vị trí fixed cho dropdown — thoát khỏi overflow:hidden của PostCard
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const [mentionedUsers, setMentionedUsers] = useState<UserResponse[]>([]);
+  const replyInputRef = useRef<HTMLInputElement>(null);
 
   const isCommentOwner = currentUser?.username === comment.username;
   const isPostOwner = currentUser?.username === postUsername;
   const canEdit = isCommentOwner;
   const canDelete = isCommentOwner || isPostOwner;
+
+  // Indentation logic: shift for the first four levels of replies to reach level 5.
+  const getMarginLeft = () => {
+    if (depth === 1) return '24px';
+    if (depth >= 2 && depth <= 4) return '16px';
+    return '0';
+  };
+
+  const avatarSize = depth === 0 ? 32 : (depth === 1 ? 28 : (depth <= 3 ? 24 : 20));
 
   const handleMenuToggle = () => {
     if (!showMenu && menuBtnRef.current) {
@@ -78,10 +106,8 @@ const CommentItem: React.FC<CommentItemProps> = ({ comment, postId, postUsername
       const dropdownHeight = (canEdit ? 1 : 0) * 36 + (canDelete ? 1 : 0) * 36 + 8;
       const spaceBelow = window.innerHeight - rect.bottom;
       if (spaceBelow < dropdownHeight) {
-        // Mở lên trên
         setMenuPos({ top: rect.top - dropdownHeight, left: rect.right - 144 });
       } else {
-        // Mở xuống dưới
         setMenuPos({ top: rect.bottom + 4, left: rect.right - 144 });
       }
     }
@@ -99,9 +125,57 @@ const CommentItem: React.FC<CommentItemProps> = ({ comment, postId, postUsername
 
   const handleReply = async () => {
     if (!replyContent.trim()) return;
-    await dispatch(createComment({ postId, content: replyContent.trim(), parentId: comment.id }));
+    await dispatch(createComment({ 
+      postId, 
+      content: replyContent.trim(), 
+      parentId: comment.id,
+      mentionedUserIds: mentionedUsers.map(u => u.id)
+    }));
     setReplyContent('');
+    setMentionedUsers([]);
     setShowReplyInput(false);
+  };
+
+  const handleReplyChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setReplyContent(value);
+
+    const selectionStart = e.target.selectionStart || 0;
+    const lastAtPos = value.lastIndexOf('@', selectionStart - 1);
+
+    if (lastAtPos !== -1) {
+      const textAfterAt = value.substring(lastAtPos + 1, selectionStart);
+      if (!textAfterAt.includes(' ')) {
+        setMentionQuery(textAfterAt);
+        return;
+      }
+    }
+    setMentionQuery(null);
+  };
+
+  const handleSelectMention = (user: UserResponse) => {
+    const value = replyContent;
+    const selectionStart = replyInputRef.current?.selectionStart || 0;
+    const lastAtPos = value.lastIndexOf('@', selectionStart - 1);
+    
+    const beforeAt = value.substring(0, lastAtPos);
+    const afterMention = value.substring(selectionStart);
+    
+    const newContent = `${beforeAt}@${user.fullName} ${afterMention}`;
+    setReplyContent(newContent);
+    setMentionQuery(null);
+    
+    if (!mentionedUsers.some(u => u.id === user.id)) {
+      setMentionedUsers([...mentionedUsers, user]);
+    }
+
+    setTimeout(() => {
+      if (replyInputRef.current) {
+        const newPos = beforeAt.length + user.fullName.length + 2;
+        replyInputRef.current.focus();
+        replyInputRef.current.setSelectionRange(newPos, newPos);
+      }
+    }, 0);
   };
 
   const handleUpdate = async () => {
@@ -114,20 +188,41 @@ const CommentItem: React.FC<CommentItemProps> = ({ comment, postId, postUsername
   };
 
   const handleDelete = () => {
-    if (window.confirm('Xóa bình luận này?')) {
-      dispatch(deleteComment({ postId, commentId: comment.id }));
-    }
+    toast((t) => (
+      <div className="flex flex-col gap-3">
+        <span className="font-semibold text-gray-800">Xóa bình luận này?</span>
+        <div className="flex gap-2 justify-end">
+          <button 
+            onClick={() => toast.dismiss(t.id)}
+            className="px-3 py-1 text-sm bg-gray-100 hover:bg-gray-200 rounded-md"
+          >
+            Hủy
+          </button>
+          <button 
+            onClick={() => {
+              dispatch(deleteComment({ postId, commentId: comment.id }));
+              toast.dismiss(t.id);
+              toast.success('Đã xóa bình luận');
+            }}
+            className="px-3 py-1 text-sm bg-red-500 text-white hover:bg-red-600 rounded-md"
+          >
+            Xóa
+          </button>
+        </div>
+      </div>
+    ), { duration: 5000, position: 'top-center' });
     setShowMenu(false);
   };
 
   return (
-    <div className={`flex gap-2 ${depth > 0 ? 'ml-10 mt-2' : 'mt-3'}`}>
+    <div className={`flex gap-2 mt-3`} style={{ marginLeft: getMarginLeft() }}>
       {/* Avatar */}
       <Link to={`/profile/${comment.username}`} className="shrink-0">
         <img
-          src={getAvatarSrc(comment.userAvatarUrl, comment.userFullName, 32)}
+          src={getAvatarSrc(comment.userAvatarUrl, comment.userFullName, avatarSize)}
           alt="avatar"
-          className="w-8 h-8 rounded-full object-cover"
+          style={{ width: avatarSize, height: avatarSize }}
+          className="rounded-full object-cover"
         />
       </Link>
 
@@ -151,10 +246,41 @@ const CommentItem: React.FC<CommentItemProps> = ({ comment, postId, postUsername
             </div>
           ) : (
             <div className="bg-gray-100 rounded-2xl px-3 py-2 inline-block max-w-full">
-              <Link to={`/profile/${comment.username}`} className="font-semibold text-sm hover:underline block">
+              <Link to={`/profile/${comment.username}`} className="font-semibold text-sm hover:underline inline">
                 {comment.userFullName}
               </Link>
-              <p className="text-sm whitespace-pre-wrap break-words">{comment.content}</p>
+              
+              {/* Replying to context — especially useful for flattened deep replies */}
+              {comment.parentUsername && depth > 0 && (
+                <span className="text-sm ml-1">
+                  trả lời <Link to={`/profile/${comment.parentUsername}`} className="font-semibold text-fb-blue hover:underline">@{comment.parentUsername}</Link>
+                </span>
+              )}
+
+              <p className="text-sm whitespace-pre-wrap break-words mt-0.5">
+                {(() => {
+                  if (!comment.mentionedUsers || comment.mentionedUsers.length === 0) return comment.content;
+                  
+                  const sortedUsers = [...comment.mentionedUsers].sort((a: any, b: any) => b.fullName.length - a.fullName.length);
+                  const names = sortedUsers.map((u: any) => u.fullName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+                  const regex = new RegExp(`(@(?:${names}))`, 'g');
+                  
+                  return comment.content.split(regex).map((part, i) => {
+                    if (part.startsWith('@')) {
+                      const name = part.substring(1);
+                      const user = comment.mentionedUsers.find((u: any) => u.fullName === name);
+                      if (user) {
+                        return (
+                          <Link key={i} to={`/profile/${user.username}`} className="font-bold text-fb-blue hover:underline">
+                            {part}
+                          </Link>
+                        );
+                      }
+                    }
+                    return part;
+                  });
+                })()}
+              </p>
             </div>
           )}
 
@@ -175,7 +301,6 @@ const CommentItem: React.FC<CommentItemProps> = ({ comment, postId, postUsername
         <div className="flex items-center gap-3 mt-1 ml-1 text-xs text-gray-500">
           <span>{formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true, locale: vi })}</span>
 
-          {/* Like with hover reactions */}
           <div
             className="relative"
             onMouseEnter={() => {
@@ -213,15 +338,12 @@ const CommentItem: React.FC<CommentItemProps> = ({ comment, postId, postUsername
             </button>
           </div>
 
-          {/* Reply — chỉ top-level */}
-          {depth === 0 && (
-            <button
+          <button
               onClick={() => setShowReplyInput(v => !v)}
               className="font-semibold hover:underline"
             >
               Phản hồi
             </button>
-          )}
 
           {comment.updatedAt && comment.updatedAt !== comment.createdAt && (
             <span className="italic text-gray-400">Đã chỉnh sửa</span>
@@ -232,47 +354,75 @@ const CommentItem: React.FC<CommentItemProps> = ({ comment, postId, postUsername
         {showReplyInput && (
           <div className="flex gap-2 mt-2 ml-1 items-center">
             <img
-              src={getAvatarSrc(currentUser?.avatarUrl, currentUser?.fullName || '', 28)}
+              src={getAvatarSrc(currentUser?.avatarUrl, currentUser?.fullName || '', 20)}
               alt="me"
-              className="w-7 h-7 rounded-full object-cover shrink-0"
+              className="w-5 h-5 rounded-full object-cover shrink-0"
             />
-            <div className="flex-1 flex items-center bg-gray-100 rounded-full px-3 py-1.5 gap-2">
-              <input
-                autoFocus
-                value={replyContent}
-                onChange={e => setReplyContent(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') handleReply(); }}
-                placeholder={`Phản hồi ${comment.userFullName}...`}
-                className="flex-1 bg-transparent text-sm focus:outline-none"
-              />
-              <button
-                onClick={handleReply}
-                disabled={!replyContent.trim()}
-                className="text-fb-blue disabled:text-gray-300"
-              >
-                <SendIcon size={16} />
-              </button>
+            <div className="flex-1 flex flex-col relative">
+              <div className="flex-1 flex items-center bg-gray-100 rounded-full px-3 py-1.5 gap-2">
+                <input
+                  ref={replyInputRef}
+                  autoFocus
+                  value={replyContent}
+                  onChange={handleReplyChange}
+                  onKeyDown={e => { if (e.key === 'Enter') handleReply(); }}
+                  placeholder={`Phản hồi ${comment.userFullName}...`}
+                  className="flex-1 bg-transparent text-sm focus:outline-none"
+                />
+                <button
+                  onClick={handleReply}
+                  disabled={!replyContent.trim()}
+                  className="text-fb-blue disabled:text-gray-300"
+                >
+                  <SendIcon size={16} />
+                </button>
+              </div>
+              {mentionQuery !== null && (
+                <MentionSelector 
+                  query={mentionQuery} 
+                  onSelect={handleSelectMention} 
+                  onClose={() => setMentionQuery(null)} 
+                />
+              )}
             </div>
           </div>
         )}
 
-        {/* Replies */}
-        {comment.replies?.length > 0 && (
-          <div>
-            {comment.replies.map((reply: any) => (
-              <CommentItem
-                key={reply.id}
-                comment={reply}
-                postId={postId}
-                postUsername={postUsername}
-                depth={1}
-              />
-            ))}
+        {/* Replies rendering strategy:
+            - Levels 0 to 4: Render child replies recursively (indented).
+            - Level 5+: Flatten all descendants to avoid extreme indentation while keeping hierarchy visible via @username.
+        */}
+        {comment.replies?.length > 0 && depth <= 4 && (
+          <div className="mt-1">
+            {depth < 4 ? (
+              // Indent next level
+              comment.replies.map((reply: any) => (
+                <CommentItem
+                  key={reply.id}
+                  comment={reply}
+                  postId={postId}
+                  postUsername={postUsername}
+                  depth={depth + 1}
+                />
+              ))
+            ) : (
+              // Level 4: Flatten all descendants and render them at depth 5.
+              // We stop further recursion inside these items via the 'depth <= 4' check above.
+              flattenReplies(comment.replies).map((reply: any) => (
+                <CommentItem
+                  key={reply.id}
+                  comment={reply}
+                  postId={postId}
+                  postUsername={postUsername}
+                  depth={depth + 1}
+                />
+              ))
+            )}
           </div>
         )}
       </div>
 
-      {/* Menu — hiện nếu có quyền edit hoặc delete */}
+      {/* Menu */}
       {(canEdit || canDelete) && !isEditing && (
         <div className="relative shrink-0 self-start mt-1" ref={menuRef}>
           <button
@@ -322,6 +472,8 @@ const CommentSection: React.FC<CommentSectionProps> = ({ postId, postUsername })
   const comments = useSelector((state: RootState) => state.comment.commentsByPost[postId] || []);
   const loading = useSelector((state: RootState) => state.comment.loadingByPost[postId]);
   const [newComment, setNewComment] = useState('');
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const [mentionedUsers, setMentionedUsers] = useState<UserResponse[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -330,8 +482,56 @@ const CommentSection: React.FC<CommentSectionProps> = ({ postId, postUsername })
 
   const handleSubmit = async () => {
     if (!newComment.trim()) return;
-    await dispatch(createComment({ postId, content: newComment.trim(), parentId: null }));
+    await dispatch(createComment({ 
+      postId, 
+      content: newComment.trim(), 
+      parentId: null,
+      mentionedUserIds: mentionedUsers.map(u => u.id)
+    }));
     setNewComment('');
+    setMentionedUsers([]);
+  };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setNewComment(value);
+
+    const selectionStart = e.target.selectionStart || 0;
+    const lastAtPos = value.lastIndexOf('@', selectionStart - 1);
+
+    if (lastAtPos !== -1) {
+      const textAfterAt = value.substring(lastAtPos + 1, selectionStart);
+      if (!textAfterAt.includes(' ')) {
+        setMentionQuery(textAfterAt);
+        return;
+      }
+    }
+    setMentionQuery(null);
+  };
+
+  const handleSelectMention = (user: UserResponse) => {
+    const value = newComment;
+    const selectionStart = inputRef.current?.selectionStart || 0;
+    const lastAtPos = value.lastIndexOf('@', selectionStart - 1);
+    
+    const beforeAt = value.substring(0, lastAtPos);
+    const afterMention = value.substring(selectionStart);
+    
+    const newContent = `${beforeAt}@${user.fullName} ${afterMention}`;
+    setNewComment(newContent);
+    setMentionQuery(null);
+    
+    if (!mentionedUsers.some(u => u.id === user.id)) {
+      setMentionedUsers([...mentionedUsers, user]);
+    }
+
+    setTimeout(() => {
+      if (inputRef.current) {
+        const newPos = beforeAt.length + user.fullName.length + 2;
+        inputRef.current.focus();
+        inputRef.current.setSelectionRange(newPos, newPos);
+      }
+    }, 0);
   };
 
   return (
@@ -343,22 +543,31 @@ const CommentSection: React.FC<CommentSectionProps> = ({ postId, postUsername })
           alt="me"
           className="w-8 h-8 rounded-full object-cover shrink-0"
         />
-        <div className="flex-1 flex items-center bg-gray-100 rounded-full px-3 py-2 gap-2">
-          <input
-            ref={inputRef}
-            value={newComment}
-            onChange={e => setNewComment(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') handleSubmit(); }}
-            placeholder="Viết bình luận..."
-            className="flex-1 bg-transparent text-sm focus:outline-none"
-          />
-          <button
-            onClick={handleSubmit}
-            disabled={!newComment.trim()}
-            className="text-fb-blue disabled:text-gray-300 transition-colors"
-          >
-            <SendIcon size={16} />
-          </button>
+        <div className="flex-1 flex flex-col relative">
+          <div className="flex-1 flex items-center bg-gray-100 rounded-full px-3 py-2 gap-2">
+            <input
+              ref={inputRef}
+              value={newComment}
+              onChange={handleInputChange}
+              onKeyDown={e => { if (e.key === 'Enter') handleSubmit(); }}
+              placeholder="Viết bình luận..."
+              className="flex-1 bg-transparent text-sm focus:outline-none"
+            />
+            <button
+              onClick={handleSubmit}
+              disabled={!newComment.trim()}
+              className="text-fb-blue disabled:text-gray-300 transition-colors"
+            >
+              <SendIcon size={16} />
+            </button>
+          </div>
+          {mentionQuery !== null && (
+            <MentionSelector 
+              query={mentionQuery} 
+              onSelect={handleSelectMention} 
+              onClose={() => setMentionQuery(null)} 
+            />
+          )}
         </div>
       </div>
 

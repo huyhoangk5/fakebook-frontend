@@ -7,16 +7,16 @@ import { updateUserAvatar } from '../features/authSlice';
 import { type AppDispatch, type RootState } from '../features/store';
 import { CameraIcon, PencilIcon, BookmarkIcon } from 'lucide-react';
 import EditProfileModal from '../components/ui/EditProfileModal';
-import Navbar from '../components/ui/Navbar';
 import CreatePost from '../components/post/CreatePost';
 import PostCard from '../components/post/PostCard';
+import AddFriendButton from '../components/ui/AddFriendButton';
+import { MessageSquare } from 'lucide-react';
 
 const ProfilePage = () => {
   const { username } = useParams<{ username: string }>();
   const dispatch = useDispatch<AppDispatch>();
   const { currentProfile, loading, error } = useSelector((state: RootState) => state.profile);
-  const { userPosts: posts, loading: postsLoading } = useSelector((state: RootState) => state.post);
-  const { user: currentUser } = useSelector((state: RootState) => state.auth);
+  const { userPosts: posts } = useSelector((state: RootState) => state.post);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   
   const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -32,7 +32,7 @@ const ProfilePage = () => {
     };
   }, [username, dispatch]);
 
-  console.log('Current Profile Data:', currentProfile);
+
 
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -59,8 +59,7 @@ const ProfilePage = () => {
   if (!currentProfile) return null;
 
   return (
-    <div className="bg-fb-bg min-h-screen">
-      <Navbar />
+    <div className="max-w-5xl mx-auto">
       {/* Header Section */}
       <div className="bg-fb-white shadow-sm">
         <div className="max-w-5xl mx-auto">
@@ -135,7 +134,7 @@ const ProfilePage = () => {
             <div className="flex-1 flex flex-col md:flex-row justify-between items-center md:items-end pb-4 w-full">
               <div className="text-center md:text-left">
                 <h1 className="text-3xl font-bold">{currentProfile.fullName}</h1>
-                <p className="text-fb-gray font-semibold">1.2K bạn bè</p>
+                <p className="text-fb-gray font-semibold">{currentProfile.friendCount} bạn bè</p>
               </div>
               
               <div className="flex gap-2 mt-4 md:mt-0">
@@ -151,8 +150,11 @@ const ProfilePage = () => {
                   </>
                 ) : (
                   <>
-                    <button className="bg-fb-blue text-white px-4 py-2 rounded-md font-semibold">Thêm bạn bè</button>
-                    <button className="bg-gray-200 px-4 py-2 rounded-md font-semibold">Nhắn tin</button>
+                    <AddFriendButton userId={currentProfile.id} />
+                    <button className="bg-gray-200 hover:bg-gray-300 px-4 py-2 rounded-md font-semibold flex items-center gap-2">
+                      <MessageSquare size={18} />
+                      Nhắn tin
+                    </button>
                   </>
                 )}
               </div>
@@ -187,7 +189,7 @@ const ProfilePage = () => {
           <div className="bg-fb-white p-4 rounded-lg shadow-sm">
             <h2 className="text-xl font-bold mb-3">Giới thiệu</h2>
             
-            {(!currentProfile.ownAccount && currentProfile.privacyStatus !== 'PUBLIC') ? (
+            {(!currentProfile.ownAccount && currentProfile.privacyStatus !== 'PUBLIC' && currentProfile.friendshipStatus !== 'FRIENDS') ? (
               <div className="flex flex-col items-center py-8 text-fb-gray italic">
                 <p>Thông tin trang cá nhân này là riêng tư.</p>
               </div>
