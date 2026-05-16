@@ -50,7 +50,6 @@ const AddFriendButton: React.FC<AddFriendButtonProps> = ({ userId, onStatusChang
             onClick={() => handleAction(() => friendApi.sendRequest(userId), 'Đã gửi yêu cầu kết bạn')}
             className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-fb-blue hover:bg-blue-600 text-white rounded-md font-bold transition-colors shadow-sm text-sm"
           >
-            <UserPlus size={18} />
             Thêm bạn bè
           </button>
         );
@@ -71,7 +70,6 @@ const AddFriendButton: React.FC<AddFriendButtonProps> = ({ userId, onStatusChang
               onClick={() => handleAction(() => friendApi.acceptRequest(userId), 'Đã chấp nhận lời mời kết bạn')}
               className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-fb-blue hover:bg-blue-600 text-white rounded-md font-bold transition-colors shadow-sm text-sm"
             >
-              <UserCheck size={18} />
               Xác nhận
             </button>
             <button
@@ -87,9 +85,8 @@ const AddFriendButton: React.FC<AddFriendButtonProps> = ({ userId, onStatusChang
           <div className="relative flex-1">
             <button
               onClick={() => setShowDropdown(!showDropdown)}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-md font-bold transition-colors text-sm"
+              className="w-full flex items-center justify-center gap-1 px-2 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-md font-bold transition-colors text-sm"
             >
-              <UserCheck size={18} />
               Bạn bè
               <ChevronDown size={14} />
             </button>

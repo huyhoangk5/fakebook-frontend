@@ -1,15 +1,20 @@
 import React, { useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '../hooks/reduxHooks';
 import { fetchFriends } from '../features/friendSlice';
-import { Link } from 'react-router-dom';
+import { useWebSocket } from '../hooks/useWebSocket';
+import { Link, useNavigate } from 'react-router-dom';
 import FriendRequestList from '../components/common/FriendRequestList';
 import FriendSuggestions from '../components/common/FriendSuggestions';
 import AddFriendButton from '../components/ui/AddFriendButton';
+import { getOrCreateConversation } from '../features/chatSlice';
 
 const FriendsPage: React.FC = () => {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const { user } = useAppSelector((state) => state.auth);
   const { friends, loading } = useAppSelector((state) => state.friend);
+
+  useWebSocket(user?.username);
 
   useEffect(() => {
     if (user && user.id) {
@@ -18,9 +23,9 @@ const FriendsPage: React.FC = () => {
   }, [dispatch, user]);
 
   return (
-    <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6 p-6">
+    <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-8 p-6">
       {/* Left Column: Requests & Suggestions */}
-      <div className="md:col-span-1 space-y-6">
+      <div className="md:col-span-4 lg:col-span-4 space-y-6">
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
           <FriendRequestList />
         </div>
@@ -30,7 +35,7 @@ const FriendsPage: React.FC = () => {
       </div>
 
       {/* Main Column: Friends List */}
-      <div className="md:col-span-2">
+      <div className="md:col-span-8 lg:col-span-8">
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
           <div className="flex justify-between items-center mb-6">
             <h1 className="text-2xl font-bold text-gray-900">Tất cả bạn bè</h1>
@@ -65,12 +70,19 @@ const FriendsPage: React.FC = () => {
                     </Link>
                     <p className="text-sm text-gray-500 mb-3">@{friend.username}</p>
                       <div className="flex gap-2 w-full">
-                        <Link 
-                          to={`/messages/${friend.username}`}
+                        <button 
+                          onClick={async () => {
+                            try {
+                              await dispatch(getOrCreateConversation(friend.id)).unwrap();
+                              navigate('/messages');
+                            } catch (error) {
+                              console.error("Failed to start conversation", error);
+                            }
+                          }}
                           className="flex-1 bg-fb-blue text-white px-3 py-2 rounded-md font-semibold text-sm hover:bg-blue-600 transition flex items-center justify-center gap-1"
                         >
                           Nhắn tin
-                        </Link>
+                        </button>
                         <div className="flex-1">
                           <AddFriendButton 
                             userId={friend.id} 

@@ -134,6 +134,15 @@ const authSlice = createSlice({
           avatarUrl: action.payload.avatarUrl || null,
         };
         localStorage.setItem('user', JSON.stringify(state.user));
+      })
+      .addCase(fetchMe.rejected, (state) => {
+        state.user = null;
+        state.token = null;
+        state.refreshToken = null;
+        state.isAuthenticated = false;
+        localStorage.removeItem('token');
+        localStorage.removeItem('refreshToken');
+        localStorage.removeItem('user');
       });
   },
 });

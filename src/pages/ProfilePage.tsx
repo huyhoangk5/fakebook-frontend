@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchProfile, updateAvatar, updateCover } from '../features/profileSlice';
 import { fetchUserPosts, clearPosts } from '../features/postSlice';
@@ -10,8 +10,14 @@ import EditProfileModal from '../components/ui/EditProfileModal';
 import CreatePost from '../components/post/CreatePost';
 import PostCard from '../components/post/PostCard';
 import AddFriendButton from '../components/ui/AddFriendButton';
-import { MessageSquare, X } from 'lucide-react';
+import { MessageSquare, X, Briefcase, GraduationCap, Home, Heart, Palette, Clock, Play } from 'lucide-react';
 import Lightbox from '../components/common/Lightbox';
+import { getOrCreateConversation } from '../features/chatSlice';
+
+const isVideo = (url: string) => {
+  const videoExtensions = ['.mp4', '.webm', '.ogg', '.mov'];
+  return videoExtensions.some(ext => url.toLowerCase().endsWith(ext));
+};
 import friendApi from '../services/friendApi';
 import { postApi } from '../services/postApi';
 import { userApi } from '../services/userApi';
@@ -19,6 +25,7 @@ import { userApi } from '../services/userApi';
 const ProfilePage = () => {
   const { username } = useParams<{ username: string }>();
   const dispatch = useDispatch<AppDispatch>();
+  const navigate = useNavigate();
   const { currentProfile, loading, error } = useSelector((state: RootState) => state.profile);
   const { userPosts: posts } = useSelector((state: RootState) => state.post);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
@@ -30,6 +37,8 @@ const ProfilePage = () => {
   const [friendSearch, setFriendSearch] = useState('');
   const [savedPosts, setSavedPosts] = useState<any[]>([]);
   const [showPrivacyDropdown, setShowPrivacyDropdown] = useState(false);
+  const [friendsToShow, setFriendsToShow] = useState(10);
+  const [friendSort, setFriendSort] = useState<'name' | 'mutual'>('name');
   
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
@@ -227,7 +236,17 @@ const ProfilePage = () => {
                 ) : (
                   <>
                     <AddFriendButton userId={currentProfile.id} />
-                    <button className="bg-fb-blue text-white hover:bg-blue-600 px-4 py-2 rounded-md font-semibold flex items-center gap-2">
+                    <button 
+                      onClick={async () => {
+                        try {
+                          await dispatch(getOrCreateConversation(currentProfile.id)).unwrap();
+                          navigate('/messages');
+                        } catch (error) {
+                          console.error("Failed to start conversation", error);
+                        }
+                      }}
+                      className="bg-fb-blue text-white hover:bg-blue-600 px-4 py-2 rounded-md font-semibold flex items-center gap-2 transition-all active:scale-95"
+                    >
                       <MessageSquare size={18} />
                       Nhắn tin
                     </button>
@@ -285,28 +304,31 @@ const ProfilePage = () => {
                       currentProfile.ownAccount && <button onClick={() => setIsEditingProfile(true)} className="w-full bg-gray-100 hover:bg-gray-200 py-2 rounded-md font-semibold mb-4">Thêm tiểu sử</button>
                     )}
                     
-                    <div className="flex flex-col gap-3 text-sm">
+                    <div className="flex flex-col gap-4 text-sm text-gray-700">
                       {currentProfile.occupation && (
-                        <div className="flex items-center gap-2">
-                          <span className="text-xl">💼</span>
-                          <span>Làm việc tại <span className="font-bold">{currentProfile.occupation}</span></span>
+                        <div className="flex items-center gap-3">
+                          <Briefcase size={20} className="text-gray-500" />
+                          <span>Làm việc tại <span className="font-bold text-gray-900">{currentProfile.occupation}</span></span>
                         </div>
                       )}
                       {currentProfile.education && (
-                        <div className="flex items-center gap-2">
-                          <span className="text-xl">🎓</span>
-                          <span>Từng học tại <span className="font-bold">{currentProfile.education}</span></span>
+                        <div className="flex items-center gap-3">
+                          <GraduationCap size={20} className="text-gray-500" />
+                          <span>Từng học tại <span className="font-bold text-gray-900">{currentProfile.education}</span></span>
                         </div>
                       )}
                       {currentProfile.address && (
-                        <div className="flex items-center gap-2">
-                          <span className="text-xl">🏠</span>
-                          <span>Sống tại <span className="font-bold">{currentProfile.address}</span></span>
+                        <div className="flex items-center gap-3">
+                          <Home size={20} className="text-gray-500" />
+                          <span>Sống tại <span className="font-bold text-gray-900">{currentProfile.address}</span></span>
                         </div>
                       )}
-                      <div className="flex items-center gap-2">
-                        <span className="text-xl">📱</span>
-                        <span className="text-fb-blue hover:underline cursor-pointer">Xem thông tin giới thiệu của {currentProfile.fullName}</span>
+                      <div 
+                        onClick={() => setActiveTab('about')}
+                        className="flex items-center gap-3 group cursor-pointer"
+                      >
+                        <Clock size={20} className="text-gray-500" />
+                        <span className="text-fb-blue font-semibold hover:underline">Xem thông tin giới thiệu của {currentProfile.fullName}</span>
                       </div>
                     </div>
                   </>
@@ -316,18 +338,27 @@ const ProfilePage = () => {
               {/* Photos Box */}
               <div className="bg-fb-white p-4 rounded-lg shadow-sm">
                 <div className="flex justify-between items-center mb-3">
-                  <h2 className="text-xl font-bold hover:underline cursor-pointer" onClick={() => setActiveTab('photos')}>Ảnh</h2>
-                  <button onClick={() => setActiveTab('photos')} className="text-fb-blue hover:bg-gray-100 px-2 py-1 rounded-md text-sm">Xem tất cả ảnh</button>
+                  <h2 className="text-xl font-bold text-gray-900">Ảnh</h2>
+                  <button onClick={() => setActiveTab('photos')} className="text-fb-blue hover:bg-gray-100 px-2 py-1 rounded-md text-sm font-medium">Xem tất cả ảnh</button>
                 </div>
                 <div className="grid grid-cols-3 gap-1 rounded-lg overflow-hidden">
-                  {posts.flatMap(p => p.mediaUrls).slice(0, 9).map((url, i) => (
-                    <div 
+                  {posts.flatMap(p => p.mediaUrls.map(url => ({ url, postId: p.id }))).slice(0, 9).map((item, i) => (
+                    <Link 
                       key={i} 
-                      className="aspect-square cursor-pointer hover:brightness-90 transition-all"
-                      onClick={() => setSelectedImage(`http://localhost:8080${url}`)}
+                      to={`/post/${item.postId}`}
+                      className="aspect-square cursor-pointer hover:brightness-90 transition-all relative group bg-gray-100"
                     >
-                      <img src={`http://localhost:8080${url}`} alt="" className="w-full h-full object-cover" />
-                    </div>
+                      {isVideo(item.url) ? (
+                        <div className="w-full h-full flex items-center justify-center relative">
+                           <video src={`http://localhost:8080${item.url}`} className="w-full h-full object-cover" />
+                           <div className="absolute inset-0 bg-black/10 flex items-center justify-center">
+                              <Play size={24} className="text-white fill-white opacity-80" />
+                           </div>
+                        </div>
+                      ) : (
+                        <img src={`http://localhost:8080${item.url}`} alt="" className="w-full h-full object-cover" />
+                      )}
+                    </Link>
                   ))}
                   {posts.flatMap(p => p.mediaUrls).length === 0 && (
                     <div className="col-span-3 py-8 text-center text-fb-gray text-sm italic">Chưa có ảnh nào.</div>
@@ -338,8 +369,8 @@ const ProfilePage = () => {
               {/* Friends Box */}
               <div className="bg-fb-white p-4 rounded-lg shadow-sm">
                 <div className="flex justify-between items-center mb-1">
-                  <h2 className="text-xl font-bold hover:underline cursor-pointer" onClick={() => setActiveTab('friends')}>Bạn bè</h2>
-                  <button onClick={() => setActiveTab('friends')} className="text-fb-blue hover:bg-gray-100 px-2 py-1 rounded-md text-sm">Xem tất cả bạn bè</button>
+                  <h2 className="text-xl font-bold text-gray-900">Bạn bè</h2>
+                  <button onClick={() => setActiveTab('friends')} className="text-fb-blue hover:bg-gray-100 px-2 py-1 rounded-md text-sm font-medium">Xem tất cả bạn bè</button>
                 </div>
                 <p className="text-fb-gray text-sm mb-3">{currentProfile.friendCount} người bạn</p>
                 <div className="grid grid-cols-3 gap-2">
@@ -398,205 +429,257 @@ const ProfilePage = () => {
         )}
 
         {activeTab === 'about' && (
-          <div className="bg-fb-white rounded-lg shadow-sm overflow-hidden flex flex-col md:flex-row min-h-[500px]">
-            <div className="w-full md:w-1/3 border-r border-gray-200 p-2 bg-fb-white">
-              <h2 className="text-xl font-bold p-3">Giới thiệu</h2>
-              <div className="flex flex-col gap-1">
-                {[
-                  { id: 'overview', label: 'Tổng quan' },
-                  { id: 'work', label: 'Công việc và học vấn' },
-                  { id: 'places', label: 'Nơi từng sống' },
-                  { id: 'contact', label: 'Thông tin liên hệ và cơ bản' },
-                  { id: 'family', label: 'Gia đình và các mối quan hệ' },
-                  { id: 'details', label: 'Chi tiết về ' + currentProfile.fullName },
-                ].map(item => (
-                  <button 
-                    key={item.id}
-                    className={`w-full text-left p-3 rounded-md font-semibold transition-colors ${item.id === 'overview' ? 'bg-blue-50 text-fb-blue' : 'text-fb-gray hover:bg-gray-100'}`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="flex-1 p-6 space-y-8">
-               <section>
-                  <h3 className="text-lg font-bold mb-4">Tổng quan</h3>
-                  <div className="flex flex-col gap-6">
-                     {currentProfile.occupation && (
-                       <div className="flex items-center gap-4">
-                          <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-xl">💼</div>
-                          <p className="font-semibold text-gray-800">Làm việc tại <span className="text-fb-blue hover:underline cursor-pointer">{currentProfile.occupation}</span></p>
-                       </div>
-                     )}
-                     {currentProfile.education && (
-                       <div className="flex items-center gap-4">
-                          <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-xl">🎓</div>
-                          <p className="font-semibold text-gray-800">Từng học tại <span className="text-fb-blue hover:underline cursor-pointer">{currentProfile.education}</span></p>
-                       </div>
-                     )}
-                     {currentProfile.address && (
-                       <div className="flex items-center gap-4">
-                          <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-xl">🏠</div>
-                          <p className="font-semibold text-gray-800">Sống tại <span className="text-fb-blue hover:underline cursor-pointer">{currentProfile.address}</span></p>
-                       </div>
-                     )}
-                     <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-xl">🚻</div>
-                        <div>
-                           <p className="font-semibold text-gray-800">{currentProfile.gender === 'MALE' ? 'Nam' : currentProfile.gender === 'FEMALE' ? 'Nữ' : 'Khác'}</p>
-                           <p className="text-xs text-fb-gray font-medium uppercase tracking-tight">Giới tính</p>
-                        </div>
-                     </div>
-                  </div>
-               </section>
+          <div className="bg-fb-white rounded-xl shadow-sm p-8 space-y-10">
+            <h2 className="text-2xl font-bold mb-6 pb-4 border-b border-gray-100">Giới thiệu</h2>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-10">
+              {/* Overview Group */}
+              <section className="space-y-6">
+                <h3 className="text-sm font-bold text-gray-500 uppercase tracking-widest">Tổng quan</h3>
+                <div className="space-y-6">
+                  {currentProfile.occupation && (
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-full bg-gray-50 flex items-center justify-center text-fb-blue shadow-sm border border-gray-100">
+                        <Briefcase size={22} />
+                      </div>
+                      <div>
+                        <p className="font-semibold text-gray-900">Công ty: {currentProfile.occupation}</p>
+                        <p className="text-xs text-gray-500 font-medium">Nơi làm việc hiện tại</p>
+                      </div>
+                    </div>
+                  )}
+                  {currentProfile.education && (
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-full bg-gray-50 flex items-center justify-center text-fb-blue shadow-sm border border-gray-100">
+                        <GraduationCap size={22} />
+                      </div>
+                      <div>
+                        <p className="font-semibold text-gray-900">Học vấn: {currentProfile.education}</p>
+                        <p className="text-xs text-gray-500 font-medium">Trường học</p>
+                      </div>
+                    </div>
+                  )}
+                  {currentProfile.address && (
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-full bg-gray-50 flex items-center justify-center text-fb-blue shadow-sm border border-gray-100">
+                        <Home size={22} />
+                      </div>
+                      <div>
+                        <p className="font-semibold text-gray-900">Sống tại {currentProfile.address}</p>
+                        <p className="text-xs text-gray-500 font-medium">Tỉnh/Thành phố</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </section>
 
-               <section className="pt-6 border-t border-gray-100">
-                  <h3 className="text-lg font-bold mb-4">Gia đình và các mối quan hệ</h3>
+              {/* Relationship & Personal */}
+              <section className="space-y-6">
+                <h3 className="text-sm font-bold text-gray-500 uppercase tracking-widest">Mối quan hệ & Thông tin cá nhân</h3>
+                <div className="space-y-6">
                   <div className="flex items-center gap-4">
-                     <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-xl">❤️</div>
-                     <div>
-                        <p className="font-semibold text-gray-800">Độc thân</p>
-                        <p className="text-xs text-fb-gray font-medium uppercase tracking-tight">Tình trạng mối quan hệ</p>
-                     </div>
+                    <div className="w-12 h-12 rounded-full bg-gray-50 flex items-center justify-center text-fb-blue shadow-sm border border-gray-100">
+                      <Heart size={22} />
+                    </div>
+                    <div className="flex-1 flex justify-between items-center">
+                      <div>
+                        <p className="font-semibold text-gray-900">{currentProfile.relationshipStatus || 'Chưa cập nhật'}</p>
+                        <p className="text-xs text-gray-500 font-medium">Tình trạng mối quan hệ</p>
+                      </div>
+                    </div>
                   </div>
-               </section>
-
-               <section className="pt-6 border-t border-gray-100">
-                  <h3 className="text-lg font-bold mb-4">Sở thích</h3>
-                  <div className="flex flex-wrap gap-2">
-                     {['Âm nhạc', 'Du lịch', 'Bóng đá', 'Code', 'Gaming'].map(hobby => (
-                        <span key={hobby} className="px-4 py-2 bg-gray-100 rounded-full text-sm font-bold text-gray-700 hover:bg-gray-200 cursor-pointer transition-colors">
-                           {hobby}
-                        </span>
-                     ))}
-                     {currentProfile.ownAccount && (
-                        <button className="px-4 py-2 border border-fb-blue text-fb-blue rounded-full text-sm font-bold hover:bg-blue-50 transition-colors">
-                           + Thêm sở thích
-                        </button>
-                     )}
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-full bg-gray-50 flex items-center justify-center text-fb-blue shadow-sm border border-gray-100">
+                      <Palette size={22} />
+                    </div>
+                    <div className="flex-1 flex justify-between items-center">
+                      <div>
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {(currentProfile.hobbies?.split(',') || []).map(h => (
+                            <span key={h} className="text-xs font-bold text-gray-700 bg-gray-100 px-2 py-1 rounded-md">{h.trim()}</span>
+                          ))}
+                          {!currentProfile.hobbies && <span className="text-xs text-gray-400 italic">Chưa cập nhật sở thích</span>}
+                        </div>
+                        <p className="text-xs text-gray-500 font-medium mt-1">Sở thích</p>
+                      </div>
+                    </div>
                   </div>
-               </section>
+                </div>
+              </section>
             </div>
+
+            {/* No additional edit buttons as per request */}
           </div>
         )}
 
         {activeTab === 'friends' && (
-          <div className="bg-fb-white rounded-lg shadow-sm p-4">
-            <div className="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
-              <h2 className="text-xl font-bold">Bạn bè</h2>
-              <div className="flex gap-2 w-full md:w-auto">
-                <div className="relative flex-1 md:w-64">
-                   <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-fb-gray" />
+          <div className="bg-fb-white rounded-xl shadow-sm p-6">
+            <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4 border-b border-gray-50 pb-6">
+              <div className="flex items-center gap-4">
+                <h2 className="text-2xl font-bold text-gray-900">Bạn bè</h2>
+                <span className="text-gray-500 font-medium">({friends.length})</span>
+              </div>
+              <div className="flex gap-4 w-full md:w-auto">
+                <div className="relative flex-1 md:w-80">
+                   <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                    <input 
                     type="text" 
-                    placeholder="Tìm kiếm bạn bè" 
-                    className="w-full pl-10 pr-4 py-2 bg-gray-100 rounded-full focus:outline-none focus:ring-1 focus:ring-fb-blue"
+                    placeholder="Tìm kiếm trong danh sách bạn bè" 
+                    className="w-full pl-10 pr-4 py-2.5 bg-gray-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-fb-blue/20 transition-all text-sm"
                     value={friendSearch}
                     onChange={(e) => setFriendSearch(e.target.value)}
                    />
                 </div>
-                <button className="text-fb-blue font-semibold hover:bg-blue-50 px-3 py-2 rounded-md">Lời mời kết bạn</button>
-                <button className="text-fb-blue font-semibold hover:bg-blue-50 px-3 py-2 rounded-md">Tìm bạn bè</button>
+                <div className="flex gap-1 bg-gray-100 p-1 rounded-lg">
+                  <button 
+                    onClick={() => setFriendSort('name')}
+                    className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${friendSort === 'name' ? 'bg-white shadow-sm text-fb-blue' : 'text-gray-500 hover:bg-gray-200'}`}
+                  >
+                    Tên
+                  </button>
+                  <button 
+                    onClick={() => setFriendSort('mutual')}
+                    className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${friendSort === 'mutual' ? 'bg-white shadow-sm text-fb-blue' : 'text-gray-500 hover:bg-gray-200'}`}
+                  >
+                    Bạn chung
+                  </button>
+                </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
               {friends
                 .filter(f => f.fullName.toLowerCase().includes(friendSearch.toLowerCase()))
+                .sort((a, b) => {
+                  if (friendSort === 'name') return a.fullName.localeCompare(b.fullName);
+                  return (b.mutualFriends || 0) - (a.mutualFriends || 0);
+                })
+                .slice(0, friendsToShow)
                 .map((friend) => (
-                  <div key={friend.id} className="flex flex-col border rounded-xl overflow-hidden hover:shadow-lg transition-all bg-fb-white group">
-                    <Link to={`/profile/${friend.username}`} className="relative">
-                       <div className="aspect-square bg-gray-200">
+                  <div key={friend.id} className="flex items-center gap-4 p-4 border border-gray-50 rounded-xl hover:bg-gray-50 transition-all bg-white shadow-sm">
+                    <Link to={`/profile/${friend.username}`} className="flex-shrink-0">
+                       <div className="w-20 h-20 rounded-lg overflow-hidden bg-gray-100 border border-gray-50">
                           <img 
                             src={friend.avatarUrl ? `http://localhost:8080${friend.avatarUrl}` : `https://ui-avatars.com/api/?name=${friend.fullName}&background=random`} 
                             alt={friend.fullName} 
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            className="w-full h-full object-cover"
                           />
                        </div>
                     </Link>
-                    <div className="p-3 flex flex-col gap-3">
-                       <Link to={`/profile/${friend.username}`} className="font-bold hover:underline truncate block text-center">
+                    <div className="flex-1 min-w-0">
+                       <Link to={`/profile/${friend.username}`} className="font-bold text-lg text-gray-900 hover:text-fb-blue hover:underline block truncate mb-0.5">
                           {friend.fullName}
                        </Link>
-                       <div className="flex flex-col gap-2">
-                          {currentProfile.ownAccount ? (
-                             <button 
-                               onClick={() => friendApi.unfriend(friend.id).then(() => loadFriends())}
-                               className="w-full bg-gray-200 hover:bg-red-50 hover:text-red-600 px-3 py-1.5 rounded-md font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
-                             >
-                                <UserMinus size={14} />
-                                Hủy kết bạn
-                             </button>
-                          ) : (
-                             <AddFriendButton userId={friend.id} />
-                          )}
-                       </div>
+                       <p className="text-sm text-gray-500 font-normal">{friend.mutualFriends || 0} bạn chung</p>
+                    </div>
+                    <div className="flex-shrink-0 ml-2">
+                       {currentProfile.ownAccount ? (
+                          <button 
+                            onClick={() => friendApi.unfriend(friend.id).then(() => loadFriends())}
+                            className="bg-gray-100 hover:bg-red-50 hover:text-red-600 px-4 py-2 rounded-lg font-bold text-sm transition-all border border-gray-200 hover:border-red-100"
+                          >
+                             Hủy kết bạn
+                          </button>
+                       ) : (
+                          <AddFriendButton userId={friend.id} />
+                       )}
                     </div>
                   </div>
                 ))}
             </div>
-            {friends.length === 0 && (
-              <div className="py-20 text-center text-fb-gray italic">Không tìm thấy bạn bè nào.</div>
-            )}
-            {hasMoreFriends && (
+            {friends.length > friendsToShow && (
               <button 
-                onClick={() => loadFriends()}
-                className="w-full mt-4 py-3 bg-gray-100 hover:bg-gray-200 rounded-md font-bold text-fb-gray"
+                onClick={() => setFriendsToShow(prev => prev + 10)}
+                className="w-full mt-8 py-3 bg-gray-50 hover:bg-gray-100 rounded-xl font-bold text-gray-500 border border-gray-100 transition-all"
               >
-                Xem thêm
+                Xem thêm bạn bè
               </button>
             )}
           </div>
         )}
 
         {activeTab === 'photos' && (
-          <div className="bg-fb-white rounded-lg shadow-sm p-4">
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-xl font-bold">Ảnh</h2>
-              <div className="flex gap-2">
-                 <button className="text-fb-blue font-semibold hover:bg-blue-50 px-3 py-2 rounded-md">Thêm ảnh/video</button>
-              </div>
+          <div className="bg-fb-white rounded-xl shadow-sm p-6">
+            <div className="flex justify-between items-center mb-8 border-b border-gray-50 pb-6">
+              <h2 className="text-2xl font-bold text-gray-900">Ảnh & Video</h2>
             </div>
             
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
-               {posts.flatMap(p => p.mediaUrls).map((url, i) => (
-                 <div 
-                  key={i} 
-                  className="aspect-square rounded-md overflow-hidden bg-gray-200 cursor-pointer group relative"
-                  onClick={() => setSelectedImage(`http://localhost:8080${url}`)}
-                 >
-                    <img src={`http://localhost:8080${url}`} alt="" className="w-full h-full object-cover transition-transform group-hover:scale-110" />
-                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
-                       <button className="bg-white/20 p-2 rounded-full text-white backdrop-blur-sm">
-                          <Search size={20} />
-                       </button>
-                    </div>
-                 </div>
-               ))}
+            <div className="space-y-12">
+               {(() => {
+                 const allMedia = posts.flatMap(p => p.mediaUrls.map(url => ({ url, postId: p.id, date: new Date(p.createdAt) })));
+                 const groups: { [key: string]: { url: string; postId: number; date: Date }[] } = {};
+                 
+                 allMedia.forEach(m => {
+                   const key = `${m.date.getMonth() + 1}/${m.date.getFullYear()}`;
+                   if (!groups[key]) groups[key] = [];
+                   groups[key].push(m);
+                 });
+
+                 return Object.entries(groups).sort((a, b) => {
+                   const [m1, y1] = a[0].split('/').map(Number);
+                   const [m2, y2] = b[0].split('/').map(Number);
+                   return y2 - y1 || m2 - m1;
+                 }).map(([key, mediaList]) => {
+                   const [month, year] = key.split('/');
+                   return (
+                     <div key={key} className="space-y-4">
+                       <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                         Tháng {month} năm {year}
+                         <span className="text-xs font-bold text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">{mediaList.length} ảnh/video</span>
+                       </h3>
+                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
+                         {mediaList.map((m, i) => (
+                           <Link 
+                             key={i} 
+                             to={`/post/${m.postId}`}
+                             className="aspect-square rounded-xl overflow-hidden bg-gray-100 cursor-pointer group relative shadow-inner"
+                           >
+                             {isVideo(m.url) ? (
+                               <div className="w-full h-full flex items-center justify-center relative bg-gray-200">
+                                  <video src={`http://localhost:8080${m.url}`} className="w-full h-full object-cover" />
+                                  <div className="absolute inset-0 bg-black/10 flex items-center justify-center group-hover:bg-black/20 transition-all">
+                                     <Play size={28} className="text-white fill-white opacity-90 shadow-2xl" />
+                                  </div>
+                               </div>
+                             ) : (
+                               <>
+                                 <img src={`http://localhost:8080${m.url}`} alt="" className="w-full h-full object-cover transition-transform group-hover:scale-110 duration-500" />
+                                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
+                               </>
+                             )}
+                           </Link>
+                         ))}
+                       </div>
+                     </div>
+                   );
+                 });
+               })()}
                {posts.flatMap(p => p.mediaUrls).length === 0 && (
-                  <div className="col-span-full py-20 text-center text-fb-gray italic">Chưa có ảnh nào được đăng.</div>
+                  <div className="py-20 text-center text-gray-400 font-medium italic">Chưa có ảnh nào được đăng.</div>
                )}
             </div>
           </div>
         )}
 
         {activeTab === 'saved' && currentProfile.ownAccount && (
-          <div className="flex flex-col gap-4">
-            <div className="bg-fb-white p-4 rounded-lg shadow-sm">
-              <h2 className="text-xl font-bold">Bài viết đã lưu</h2>
+          <div className="bg-fb-white rounded-xl shadow-sm overflow-hidden">
+            <div className="p-6 border-b border-gray-100 bg-white">
+              <h2 className="text-2xl font-bold text-gray-900">Bài viết đã lưu</h2>
+              <p className="text-sm text-gray-500 mt-1">Chỉ bạn mới có thể xem những bài viết này</p>
             </div>
-            {savedPosts.length > 0 ? (
-              savedPosts.map(post => (
-                <PostCard key={post.id} post={post} />
-              ))
-            ) : (
-              <div className="bg-fb-white p-20 rounded-lg shadow-sm text-center text-fb-gray">
-                 <BookmarkIcon size={48} className="mx-auto mb-4 opacity-20" />
-                 <p className="text-lg font-bold text-black">Chưa có bài viết nào được lưu</p>
-                 <p>Khi bạn lưu bài viết, chúng sẽ xuất hiện ở đây để bạn dễ dàng tìm lại.</p>
-              </div>
-            )}
+            <div className="p-6 bg-gray-50/30 space-y-4">
+              {savedPosts.length > 0 ? (
+                savedPosts.map(post => (
+                  <PostCard key={post.id} post={post} />
+                ))
+              ) : (
+                <div className="bg-white p-20 rounded-xl shadow-sm text-center text-gray-400 border border-gray-100">
+                   <BookmarkIcon size={48} className="mx-auto mb-4 opacity-10" />
+                   <p className="text-lg font-bold text-gray-900">Chưa có bài viết nào được lưu</p>
+                   <p className="text-sm mt-1">Khi bạn lưu bài viết, chúng sẽ xuất hiện ở đây để bạn dễ dàng tìm lại.</p>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>

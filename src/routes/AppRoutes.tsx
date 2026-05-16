@@ -11,6 +11,7 @@ import SavedPostsPage from '../pages/SavedPostsPage';
 import FriendsPage from '../pages/FriendsPage';
 import SearchPage from '../pages/SearchPage';
 import PostDetailPage from '../pages/PostDetailPage';
+import MessengerPage from '../pages/MessengerPage';
 import Navbar from '../components/ui/Navbar';
 
 const AppRoutes = () => {
@@ -39,6 +40,10 @@ const AppRoutes = () => {
       <Route 
         path="/profile/:username" 
         element={isAuthenticated ? <AuthLayout><ProfilePage /></AuthLayout> : <Navigate to="/login" />} 
+      />
+      <Route 
+        path="/messages" 
+        element={isAuthenticated ? <AuthLayout><MessengerPage /></AuthLayout> : <Navigate to="/login" />} 
       />
       <Route 
         path="/saved-posts" 

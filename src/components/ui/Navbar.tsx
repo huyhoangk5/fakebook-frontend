@@ -96,7 +96,7 @@ const Navbar = () => {
             <Link to="/" className="p-2 bg-gray-200 hover:bg-gray-300 rounded-full text-black transition-colors hidden sm:block">
               <Grid size={20} />
             </Link>
-            <Link to="/" className="p-2 bg-gray-200 hover:bg-gray-300 rounded-full text-black transition-colors">
+            <Link to="/messages" className="p-2 bg-gray-200 hover:bg-gray-300 rounded-full text-black transition-colors">
               <MessageCircle size={20} />
             </Link>
             <Link to="/" className="p-2 bg-gray-200 hover:bg-gray-300 rounded-full text-black transition-colors">

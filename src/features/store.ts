@@ -4,6 +4,7 @@ import profileReducer from './profileSlice';
 import postReducer from './postSlice';
 import commentReducer from './commentSlice';
 import friendReducer from './friendSlice';
+import chatReducer from './chatSlice';
 
 export const store = configureStore({
   reducer: {
@@ -12,6 +13,7 @@ export const store = configureStore({
     post: postReducer,
     comment: commentReducer,
     friend: friendReducer,
+    chat: chatReducer,
   },
 });
 

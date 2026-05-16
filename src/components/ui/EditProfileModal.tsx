@@ -3,7 +3,7 @@ import { useDispatch } from 'react-redux';
 import { userApi } from '../../services/userApi';
 import { fetchProfile } from '../../features/profileSlice';
 import { type AppDispatch } from '../../features/store';
-import { XIcon, User, BookOpen, Briefcase, MapPin, Info } from 'lucide-react';
+import { XIcon, User, BookOpen, Briefcase, MapPin, Info, Heart, Palette } from 'lucide-react';
 
 interface EditProfileModalProps {
   user: any;
@@ -18,6 +18,8 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({ user, onClose }) =>
     occupation: user.occupation || '',
     education: user.education || '',
     gender: user.gender || 'OTHER',
+    relationshipStatus: user.relationshipStatus || '',
+    hobbies: user.hobbies || '',
   });
   const [loading, setLoading] = useState(false);
   const dispatch = useDispatch<AppDispatch>();
@@ -124,11 +126,11 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({ user, onClose }) =>
                         <Briefcase size={20} />
                      </div>
                      <div className="flex-1 space-y-1">
-                        <label className="text-xs font-semibold text-gray-600 ml-1 uppercase tracking-wider">Công việc</label>
+                        <label className="text-xs font-semibold text-gray-600 ml-1 uppercase tracking-wider">Công ty</label>
                         <input
                           type="text"
                           name="occupation"
-                          placeholder="Thêm nơi làm việc"
+                          placeholder="Nơi làm việc hiện tại"
                           className="w-full p-3 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-fb-blue/50 focus:border-fb-blue transition-all"
                           value={formData.occupation}
                           onChange={handleChange}
@@ -165,6 +167,44 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({ user, onClose }) =>
                           placeholder="Thêm thành phố hiện tại"
                           className="w-full p-3 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-fb-blue/50 focus:border-fb-blue transition-all"
                           value={formData.address}
+                          onChange={handleChange}
+                        />
+                     </div>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                     <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-fb-gray flex-shrink-0">
+                        <Heart size={20} />
+                     </div>
+                     <div className="flex-1 space-y-1">
+                        <label className="text-xs font-semibold text-gray-600 ml-1 uppercase tracking-wider">Mối quan hệ</label>
+                        <select
+                          name="relationshipStatus"
+                          className="w-full p-3 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-fb-blue/50 focus:border-fb-blue transition-all appearance-none"
+                          value={formData.relationshipStatus}
+                          onChange={handleChange}
+                        >
+                          <option value="">Chọn tình trạng</option>
+                          <option value="Độc thân">Độc thân</option>
+                          <option value="Đang hẹn hò">Đang hẹn hò</option>
+                          <option value="Đã kết hôn">Đã kết hôn</option>
+                          <option value="Phức tạp">Phức tạp</option>
+                        </select>
+                     </div>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                     <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-fb-gray flex-shrink-0">
+                        <Palette size={20} />
+                     </div>
+                     <div className="flex-1 space-y-1">
+                        <label className="text-xs font-semibold text-gray-600 ml-1 uppercase tracking-wider">Sở thích</label>
+                        <input
+                          type="text"
+                          name="hobbies"
+                          placeholder="Thêm sở thích (ngăn cách bởi dấu phẩy)"
+                          className="w-full p-3 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-fb-blue/50 focus:border-fb-blue transition-all"
+                          value={formData.hobbies}
                           onChange={handleChange}
                         />
                      </div>

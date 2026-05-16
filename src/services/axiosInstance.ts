@@ -24,11 +24,17 @@ axiosInstance.interceptors.request.use(
 axiosInstance.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
-      // Xử lý logic logout hoặc refresh token ở đây
-      console.error('Unauthorized, logging out...');
+    const status = error.response?.status;
+    if (status === 401 || status === 403) {
+      console.error('Unauthorized or Forbidden, clearing session...');
       localStorage.removeItem('token');
-      window.location.href = '/login';
+      localStorage.removeItem('refreshToken');
+      localStorage.removeItem('user');
+      
+      // Chỉ redirect nếu không phải đang ở trang login/register
+      if (!window.location.pathname.includes('/login') && !window.location.pathname.includes('/register')) {
+        window.location.href = '/login';
+      }
     }
     return Promise.reject(error);
   }
