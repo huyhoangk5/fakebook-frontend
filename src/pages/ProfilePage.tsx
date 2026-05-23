@@ -374,7 +374,7 @@ const ProfilePage = () => {
                 </div>
                 <p className="text-fb-gray text-sm mb-3">{currentProfile.friendCount} người bạn</p>
                 <div className="grid grid-cols-3 gap-2">
-                  {friends.slice(0, 9).map((friend) => (
+                  {friends.slice(0, 6).map((friend: any) => (
                     <Link key={friend.id} to={`/profile/${friend.username}`} className="flex flex-col gap-1">
                       <div className="aspect-square rounded-lg overflow-hidden bg-gray-200">
                         <img 
@@ -495,7 +495,7 @@ const ProfilePage = () => {
                     <div className="flex-1 flex justify-between items-center">
                       <div>
                         <div className="flex flex-wrap gap-1 mt-1">
-                          {(currentProfile.hobbies?.split(',') || []).map(h => (
+                          {(currentProfile.hobbies?.split(',') || []).map((h: string) => (
                             <span key={h} className="text-xs font-bold text-gray-700 bg-gray-100 px-2 py-1 rounded-md">{h.trim()}</span>
                           ))}
                           {!currentProfile.hobbies && <span className="text-xs text-gray-400 italic">Chưa cập nhật sở thích</span>}

@@ -202,7 +202,7 @@ const PostCard: React.FC<PostCardProps> = ({ post }) => {
             const names = sortedUsers.map((u: any) => u.fullName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
             const regex = new RegExp(`(@(?:${names}))`, 'g');
             
-            return livePost.content.split(regex).map((part, i) => {
+            return livePost.content.split(regex).map((part: string, i: number) => {
               if (part.startsWith('@')) {
                 const name = part.substring(1);
                 const user = livePost.mentionedUsers.find((u: any) => u.fullName === name);

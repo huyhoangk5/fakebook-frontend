@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { useAppDispatch, useAppSelector } from '../hooks/reduxHooks';
-import { fetchFriends } from '../features/friendSlice';
-import { getOrCreateConversation } from '../features/chatSlice';
-import chatApi from '../services/chatApi';
+import { useAppDispatch, useAppSelector } from '../../hooks/reduxHooks';
+import { fetchFriends } from '../../features/friendSlice';
+import { getOrCreateConversation } from '../../features/chatSlice';
+import chatApi from '../../services/chatApi';
 import { X, Search, Users, UserPlus, CheckCircle2, ChevronRight } from 'lucide-react';
 
 interface NewChatModalProps {

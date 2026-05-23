@@ -264,8 +264,9 @@ const CommentItem: React.FC<CommentItemProps> = ({ comment, postId, postUsername
                   const sortedUsers = [...comment.mentionedUsers].sort((a: any, b: any) => b.fullName.length - a.fullName.length);
                   const names = sortedUsers.map((u: any) => u.fullName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
                   const regex = new RegExp(`(@(?:${names}))`, 'g');
+                  const parts = comment.content.split(regex);
                   
-                  return comment.content.split(regex).map((part, i) => {
+                  return parts.map((part: string, i: number) => {
                     if (part.startsWith('@')) {
                       const name = part.substring(1);
                       const user = comment.mentionedUsers.find((u: any) => u.fullName === name);

@@ -87,7 +87,7 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [connect]);
 
-  // Send message via REST API (reliable), then WebSocket will push it back
+  // Send message via REST API (reliable)
   const sendMessage = useCallback(async (conversationId: number, content: string) => {
     try {
       const response = await chatApi.sendMessage(conversationId, {
@@ -95,16 +95,11 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
         messageType: 'TEXT',
       });
       // Immediately add the message to our own state
-      const msg = response.data.data;
-      dispatch(addMessage(msg));
-
-      // Also broadcast via WebSocket so the OTHER user gets it in realtime
-      if (stompClient.current?.connected) {
-        stompClient.current.send('/app/chat.send', {}, JSON.stringify({
-          conversationId,
-          content,
-          messageType: 'TEXT',
-        }));
+      const msg = response?.data?.data;
+      if (msg && msg.conversationId) {
+        dispatch(addMessage(msg));
+      } else {
+         console.warn("REST response msg invalid:", response.data);
       }
     } catch (error) {
       console.error('Failed to send message:', error);
