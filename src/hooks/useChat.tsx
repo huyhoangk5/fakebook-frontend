@@ -6,7 +6,7 @@ import { addMessage, setTyping } from '../features/chatSlice';
 import chatApi from '../services/chatApi';
 
 interface ChatContextType {
-  sendMessage: (conversationId: number, content: string) => Promise<void>;
+  sendMessage: (conversationId: number, content: string, mediaUrl?: string, mediaType?: 'IMAGE' | 'VIDEO' | 'VOICE' | 'FILE') => Promise<void>;
   sendTyping: (conversationId: number) => void;
   isConnected: boolean;
 }
@@ -88,11 +88,13 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [connect]);
 
   // Send message via REST API (reliable)
-  const sendMessage = useCallback(async (conversationId: number, content: string) => {
+  const sendMessage = useCallback(async (conversationId: number, content: string, mediaUrl?: string, mediaType?: 'IMAGE' | 'VIDEO' | 'VOICE' | 'FILE') => {
     try {
       const response = await chatApi.sendMessage(conversationId, {
         content,
-        messageType: 'TEXT',
+        mediaUrl,
+        mediaType,
+        messageType: mediaUrl ? (mediaType === 'IMAGE' ? 'IMAGE' : mediaType === 'FILE' ? 'FILE' : 'TEXT') : 'TEXT',
       });
       // Immediately add the message to our own state
       const msg = response?.data?.data;

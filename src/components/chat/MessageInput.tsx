@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useChat } from '../../hooks/useChat';
 import { PlusCircle, Image as ImageIcon, StickyNote, Mic, Send, Smile } from 'lucide-react';
+import { postApi } from '../../services/postApi';
+import toast from 'react-hot-toast';
 
 interface MessageInputProps {
   conversationId: number;
@@ -11,6 +13,8 @@ const MessageInput: React.FC<MessageInputProps> = ({ conversationId }) => {
   const [sending, setSending] = useState(false);
   const { sendMessage, sendTyping, isConnected } = useChat();
   const inputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleSend = async () => {
     const text = content.trim();
@@ -30,6 +34,27 @@ const MessageInput: React.FC<MessageInputProps> = ({ conversationId }) => {
     }
   };
 
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: 'IMAGE' | 'FILE') => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setSending(true);
+    try {
+      const uploadRes = await postApi.uploadFile(file);
+      const url = uploadRes.data?.data || uploadRes.data; // Depending on API response structure
+      if (typeof url === 'string') {
+        await sendMessage(conversationId, file.name, url, type);
+      }
+    } catch (error) {
+      console.error('Failed to upload file:', error);
+      toast.error('Lỗi upload file');
+    } finally {
+      setSending(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      if (imageInputRef.current) imageInputRef.current.value = '';
+    }
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -37,10 +62,16 @@ const MessageInput: React.FC<MessageInputProps> = ({ conversationId }) => {
     }
   };
 
+  const lastTypingTime = useRef<number>(0);
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setContent(e.target.value);
-    if (e.target.value.length > 0) {
+    
+    // Throttle typing events to once every 2 seconds
+    const now = Date.now();
+    if (e.target.value.length > 0 && now - lastTypingTime.current > 2000) {
       sendTyping(conversationId);
+      lastTypingTime.current = now;
     }
   };
 
@@ -58,13 +89,36 @@ const MessageInput: React.FC<MessageInputProps> = ({ conversationId }) => {
             <PlusCircle size={22} />
           </button>
           <div className="hidden sm:flex items-center gap-1">
-            <button type="button" className="p-2 hover:bg-gray-100 rounded-full transition-all active:scale-95">
+            <input 
+              type="file" 
+              ref={imageInputRef} 
+              className="hidden" 
+              accept="image/*,video/*" 
+              onChange={(e) => handleFileUpload(e, 'IMAGE')} 
+            />
+            <button 
+              type="button" 
+              onClick={() => imageInputRef.current?.click()} 
+              disabled={sending}
+              className="p-2 hover:bg-gray-100 rounded-full transition-all active:scale-95 disabled:opacity-50"
+            >
               <ImageIcon size={22} />
             </button>
-            <button type="button" className="p-2 hover:bg-gray-100 rounded-full transition-all active:scale-95">
+            <input 
+              type="file" 
+              ref={fileInputRef} 
+              className="hidden" 
+              onChange={(e) => handleFileUpload(e, 'FILE')} 
+            />
+            <button 
+              type="button" 
+              onClick={() => fileInputRef.current?.click()}
+              disabled={sending}
+              className="p-2 hover:bg-gray-100 rounded-full transition-all active:scale-95 disabled:opacity-50"
+            >
               <StickyNote size={22} />
             </button>
-            <button type="button" className="p-2 hover:bg-gray-100 rounded-full transition-all active:scale-95">
+            <button type="button" className="p-2 hover:bg-gray-100 rounded-full transition-all active:scale-95 disabled:opacity-50">
               <Mic size={22} />
             </button>
           </div>
@@ -77,8 +131,9 @@ const MessageInput: React.FC<MessageInputProps> = ({ conversationId }) => {
             value={content}
             onChange={handleChange}
             onKeyDown={handleKeyDown}
-            placeholder="Aa"
-            className="flex-1 bg-transparent border-none outline-none focus:ring-0 text-sm py-0.5 placeholder-gray-400 text-gray-900"
+            placeholder={sending ? "Đang gửi..." : "Aa"}
+            disabled={sending}
+            className="flex-1 bg-transparent border-none outline-none focus:ring-0 text-sm py-0.5 placeholder-gray-400 text-gray-900 disabled:opacity-50"
           />
           <button type="button" className="p-1 text-blue-600 hover:bg-gray-200 rounded-full transition-all">
             <Smile size={20} />
